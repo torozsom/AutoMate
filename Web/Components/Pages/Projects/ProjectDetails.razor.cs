@@ -1265,7 +1265,7 @@ public partial class ProjectDetails : ComponentBase, IAsyncDisposable
                         }
                         catch (Exception exception)
                         {
-                            Logger.LogWarning(
+                            Logger.LogWarning(exception,
                                 "Log hub connection could not rejoin the project group for project {ProjectId}. Failure {FailureType}.",
                                 ProjectId, exception.GetType().Name);
                             await InvokeAsync(async () =>
@@ -1333,7 +1333,7 @@ public partial class ProjectDetails : ComponentBase, IAsyncDisposable
                     }
                     catch (Exception ex)
                     {
-                        Logger.LogError("Failed to start SignalR connection for project {ProjectId} Failure {FailureType}.",
+                        Logger.LogError(ex, "Failed to start SignalR connection for project {ProjectId} Failure {FailureType}.",
                             ProjectId, ex.GetType().Name);
                         _terminalReplayPending = false;
                         await WriteTerminalNoticeAsync("Log history is temporarily unavailable. Reload to retry.");

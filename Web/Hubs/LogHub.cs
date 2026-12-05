@@ -27,6 +27,9 @@ public sealed class LogHub(
     ILogger<LogHub> logger,
     IDeploymentRuntimeViewers viewers) : Hub<ILogClient>
 {
+    /// <summary>Allows invocation of methods that enforce the protected subscription and connection ownership.</summary>
+    internal const string SubscriptionPolicy = "LogHubSubscription";
+
     /// <summary>Shared Data Protection purpose for short-lived owner/project subscription tokens.</summary>
     internal const string ProtectorPurpose = "LogHub";
 
@@ -46,6 +49,7 @@ public sealed class LogHub(
     ///     The subscription token is invalid, expired or does not authorize this
     ///     project/deployment.
     /// </exception>
+    [Authorize(Policy = SubscriptionPolicy)]
     public async Task<DeploymentTerminalHistory> JoinProjectGroup(Guid projectId, Guid? deploymentId,
         string secureToken, long afterOrderId = 0)
     {
@@ -138,6 +142,7 @@ public sealed class LogHub(
     /// </summary>
     /// <param name="projectId">The project identity used for authorization or correlation.</param>
     /// <returns>A task representing completion of this operation, including any awaited callbacks.</returns>
+    [Authorize(Policy = SubscriptionPolicy)]
     public async Task LeaveProjectGroup(Guid projectId)
     {
         if (projectId == Guid.Empty)

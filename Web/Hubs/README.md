@@ -13,7 +13,9 @@ SignalR LogHub and typed browser callback contract for terminal output and numer
 
 LogHub maps at /loghub. The authenticated Blazor presenter mints a short-lived protected subscription token;
 JoinProjectGroup validates it, resolves project ownership/deployment membership, joins the connection group and returns
-bounded redacted history. ILogClient defines stable terminal/notice/legacy metrics plus additive typed metric callbacks.
+bounded redacted history. The `LogHubSubscription` policy applies only to LogHub invocations, so the server-side client
+can present its token without a browser cookie. LeaveProjectGroup affects only the calling connection. ILogClient defines
+stable terminal/notice/legacy metrics plus additive typed metric callbacks.
 
 ## Contracts and lifecycle
 
