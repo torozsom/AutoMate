@@ -23,7 +23,9 @@ SignalR cancellation tests wait for send entry before canceling from the awaitin
 OperationalLoggingTests captures SDK records/scopes and actual login/authorization HTTP responses.
 DeploymentTracingTests checks exported parentage/results/privacy. RealTimeLogStreamerTests records real client-proxy
 arguments and canceled writes. LogHubCancellationTests separates navigation disconnect from active-provider
-cancellation. RequestAudit/ConsoleException tests cover safe HTTP boundaries and detached bounded operator snapshots.
+cancellation and exercises protected subscription tokens, replay, and live callbacks over loopback SignalR using the
+Web host's authorization configuration. RequestAudit/ConsoleException tests cover safe HTTP boundaries and detached
+bounded operator snapshots.
 RequestAudit tests also exercise hostile/custom methods through an ordinary logger, and OperationalLogging tests
 verify SMTP attempt events omit message content without the shared sanitization layer or a network connection.
 

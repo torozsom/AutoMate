@@ -53,7 +53,8 @@ public sealed class LocalDiagnosticSupervisionTests
         Assert.All(harness.Source.Subscriptions.Where(s => s.Kind != "daemon"),
             s => Assert.True(s.Stopped.Task.IsCompletedSuccessfully));
         await harness.Manager.SetOperationAsync(harness.Target.ProjectId, harness.Target.DeploymentId, false);
-        await harness.Source.LogRestarted.Task.WaitAsync(TimeSpan.FromSeconds(8));
+        await Task.WhenAll(harness.Source.LogRestarted.Task, harness.Source.MetricsRestarted.Task)
+            .WaitAsync(TimeSpan.FromSeconds(8));
         Assert.False(Assert.Single(harness.Source.Subscriptions, s => s.Kind == "daemon").Stopped.Task.IsCompleted);
         Assert.Contains(harness.Source.Subscriptions, s => s is { Kind: "metrics", Stopped.Task.IsCompleted: false });
     }
@@ -348,6 +349,9 @@ public sealed class LocalDiagnosticSupervisionTests
         /// <summary>Confirms the supervisor restarted the completed source.</summary>
         public TaskCompletionSource LogRestarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        /// <summary>Signals after the fixture records the replacement metrics subscription.</summary>
+        public TaskCompletionSource MetricsRestarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         /// <summary>All source lifetimes started by the supervisor.</summary>
         public ConcurrentQueue<Subscription> Subscriptions { get; } = new();
 
@@ -396,7 +400,7 @@ public sealed class LocalDiagnosticSupervisionTests
         {
             var task = RunAsync("metrics", cancellationToken);
 
-            RuntimeStarted.TrySetResult();
+            if (!RuntimeStarted.TrySetResult()) MetricsRestarted.TrySetResult();
 
             return task;
         }

@@ -5,17 +5,26 @@ using System.Text.Json;
 using Application.Abstractions.Diagnostics.Delivery;
 using Application.Abstractions.Diagnostics.Events;
 using Application.Abstractions.Diagnostics.History;
+using Application.Abstractions.Diagnostics.Metrics;
 using Application.Data.Apps;
 using Application.Diagnostics;
 using Domain.Entities.Deployments;
 using Domain.Entities.Projects;
+using Domain.Enums.Deployments;
 using Domain.Enums.Projects;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using OpenTelemetry;
 using OpenTelemetry.Trace;
+using Web.Configs.Hosting;
 using Web.Hubs;
 
 namespace Test.Web.Diagnostics;
@@ -26,6 +35,87 @@ namespace Test.Web.Diagnostics;
 /// <exception cref="OperationCanceledException">The returned task faults when the fixture failure is selected.</exception>
 public sealed class LogHubCancellationTests
 {
+    /// <summary>
+    ///     The server-side client can replay and receive live data using its protected subscription token.
+    /// </summary>
+    [Fact]
+    public async Task Token_authorizes_replay_and_live_delivery_with_the_host_fallback_policy()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var cancellation = timeout.Token;
+        var deployment = new Deployment { Id = Guid.NewGuid(), Status = DeploymentStatus.Running };
+        var owner = Guid.NewGuid();
+        var project = new Domain.Entities.Projects.Application
+        {
+            Id = Guid.NewGuid(),
+            Name = "test",
+            SourceType = SourceType.Local,
+            SourcePathOrUrl = "test",
+            CsProjects = [new CsProject { Deployments = [deployment] }]
+        };
+        var log = new DeploymentTerminalLog(1, project.Id, deployment.Id, "web", "Saved output");
+        var protection = new EphemeralDataProtectionProvider();
+        var protector = protection.CreateProtector("LogHub").ToTimeLimitedDataProtector();
+        var token = protector.Protect($"{project.Id}:{owner}", TimeSpan.FromMinutes(5));
+        var foreignToken = protector.Protect($"{project.Id}:{Guid.NewGuid()}", TimeSpan.FromMinutes(5));
+
+        var production = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
+        production.Configuration.Sources.Clear();
+        production.AddApplicationServices();
+
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
+        builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
+        builder.Services.AddAuthorization();
+        foreach (var registration in production.Services.Where(service =>
+                     service.ServiceType == typeof(IConfigureOptions<AuthorizationOptions>)))
+            builder.Services.Add(registration);
+        builder.Services.AddSignalR();
+        builder.Services.AddSingleton<IDataProtectionProvider>(protection);
+        builder.Services.AddSingleton(Stub<IApplicationService>((_, args) =>
+            Task.FromResult(
+                args is [Guid requestedProject, Guid requestedOwner, _] &&
+                requestedProject == project.Id && requestedOwner == owner ? project : null)));
+        builder.Services.AddSingleton(Stub<IDeploymentDiagnosticStore>((_, _) =>
+            Task.FromResult(new DeploymentTerminalHistory([log], false))));
+        builder.Services.AddSingleton(Stub<IDeploymentRuntimeViewers>((_, _) => null));
+
+        await using var host = builder.Build();
+        host.MapHub<LogHub>("/loghub");
+        await host.StartAsync(cancellation);
+
+        await using var client = new HubConnectionBuilder().WithUrl($"{host.Urls.Single()}/loghub").Build();
+        var liveLog = new TaskCompletionSource<DeploymentTerminalLog>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var liveMetric = new TaskCompletionSource<DeploymentRuntimeMetricSnapshot>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        using var logSubscription = client.On<DeploymentTerminalLog>(nameof(ILogClient.ReceiveTerminalLog),
+            value => liveLog.TrySetResult(value));
+        using var metricSubscription = client.On<DeploymentRuntimeMetricSnapshot>(nameof(ILogClient.ReceiveDeploymentMetrics),
+            value => liveMetric.TrySetResult(value));
+        await client.StartAsync(cancellation);
+
+        var rejected = await Assert.ThrowsAsync<HubException>(() => client.InvokeAsync<DeploymentTerminalHistory>(
+            nameof(LogHub.JoinProjectGroup), project.Id, deployment.Id, "invalid", 0L, cancellation));
+        Assert.Contains("Invalid log subscription.", rejected.Message);
+        var denied = await Assert.ThrowsAsync<HubException>(() => client.InvokeAsync<DeploymentTerminalHistory>(
+            nameof(LogHub.JoinProjectGroup), project.Id, deployment.Id, foreignToken, 0L, cancellation));
+        Assert.Contains("Project log access denied.", denied.Message);
+
+        var replay = await client.InvokeAsync<DeploymentTerminalHistory>(nameof(LogHub.JoinProjectGroup),
+            project.Id, deployment.Id, token, 0L, cancellation);
+        Assert.Equal(log, Assert.Single(replay.Events));
+
+        var group = host.Services.GetRequiredService<IHubContext<LogHub, ILogClient>>()
+            .Clients.Group($"project-{project.Id}");
+        var next = log with { OrderId = 2, Message = "Live output" };
+        var metric = new DeploymentRuntimeMetricSnapshot(project.Id, deployment.Id, "test", default,
+            DateTimeOffset.UtcNow, []);
+        await group.ReceiveTerminalLog(next);
+        await group.ReceiveDeploymentMetrics(metric);
+        Assert.Equal(next, await liveLog.Task.WaitAsync(cancellation));
+        Assert.Equal(deployment.Id, (await liveMetric.Task.WaitAsync(cancellation)).DeploymentId);
+        await client.InvokeAsync(nameof(LogHub.LeaveProjectGroup), project.Id, cancellation);
+    }
+
     /// <summary>
     ///     Disconnecting during replay must not become a hub failure or confirm an empty cursor.
     /// </summary>

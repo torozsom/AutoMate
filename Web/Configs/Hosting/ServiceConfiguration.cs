@@ -68,11 +68,13 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Web.Configs.Observability;
 using Web.Extensions;
+using Web.Hubs;
 using Web.Services;
 
 namespace Web.Configs.Hosting;
@@ -547,7 +549,9 @@ public static class ServiceConfiguration
             services.AddSingleton<IAuthorizationMiddlewareResultHandler, SecurityAuditResultHandler>();
 
             services.AddAuthorizationBuilder()
-                .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+                .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
+                .AddPolicy(LogHub.SubscriptionPolicy, policy => policy.RequireAssertion(context =>
+                    context.Resource is HubInvocationContext { Hub: LogHub }));
 
             // Rate Limiting Configured by IP or Authenticated User
             services.AddRateLimiter(options =>
