@@ -23,9 +23,9 @@ render-tree frames/event-handler IDs; these implementation APIs trigger BL0006 a
 
 | Module                   | Coverage                                                                  |
 |--------------------------|---------------------------------------------------------------------------|
-| [App](App/README.md)     | Application contract regression tests; unit policies moved to Tests.      |
-| [Infra](Infra/README.md) | Adapters, relational persistence, durability and provider protocol tests. |
-| [Web](Web/README.md)     | Host, route, component, browser and JavaScript tests.                     |
+| [App](App/)     | Application contract regression tests; unit policies moved to Tests.      |
+| [Infra](Infra/) | Adapters, relational persistence, durability and provider protocol tests. |
+| [Web](Web/)     | Host, route, component, browser and JavaScript tests.                     |
 
 ## Coverage and navigation
 
@@ -84,4 +84,4 @@ ignores.
 - [Adapter map](../Infrastructure/README.md)
 - [Presentation map](../Web/README.md)
 - [Actual CI commands](../.github/workflows/verify.yml)
-- [Isolated database runner](../deploy/verification/README.md)
+- [Isolated database runner](../deploy/verification/)

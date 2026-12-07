@@ -20,7 +20,7 @@ internal sealed class AzureContainerRegistryProvisioner(IHttpClientFactory httpC
     /// <param name="cancellationToken">Cancels the underlying operation when observed.</param>
     /// <returns>A task returning the ensure async derived from the validated input.</returns>
     /// <exception cref="InvalidOperationException">
-    ///     SaaS deployments require Azure Container Registry.
+    ///     Registry provisioning requires an Azure Container Registry hostname.
     /// </exception>
     /// <exception cref="TimeoutException">
     ///     Azure Container Registry provisioning did not finish in time.
@@ -30,7 +30,7 @@ internal sealed class AzureContainerRegistryProvisioner(IHttpClientFactory httpC
     {
         var server = config.CloudRegistryName.Trim().ToLowerInvariant();
         if (!server.EndsWith(".azurecr.io", StringComparison.Ordinal))
-            throw new InvalidOperationException("SaaS deployments require Azure Container Registry.");
+            throw new InvalidOperationException("Registry provisioning requires an Azure Container Registry hostname.");
 
         var name = server[..^".azurecr.io".Length];
         var id = $"/subscriptions/{credentials.SubscriptionId}/resourceGroups/{config.CloudResourceGroupName}" +

@@ -1,4 +1,3 @@
-using Application.Abstractions.Hosting;
 using Application.Orchestration.Jobs;
 using Domain.DTO.Azure;
 using Domain.DTO.Deployment;
@@ -16,7 +15,6 @@ namespace Application.Orchestration.Cloud;
 /// <param name="ProjectName">The existing remote project name used by templates.</param>
 /// <param name="GitHubToken">The verified GitHub connection credential.</param>
 /// <param name="AzureCredentials">The verified Azure connection, refreshed again by execution when required.</param>
-/// <param name="IdempotencyKey">The existing page-owned SaaS admission key.</param>
 public sealed record CloudDeploymentAdmissionRequest(
     Guid Owner,
     DeploymentConfigDto Config,
@@ -24,36 +22,22 @@ public sealed record CloudDeploymentAdmissionRequest(
     string RepositoryName,
     string ProjectName,
     string GitHubToken,
-    AzureCloudCredentialsDto AzureCredentials,
-    string? IdempotencyKey);
+    AzureCloudCredentialsDto AzureCredentials);
 
-/// <summary>
-///     Owns profile-specific cloud request assembly and admission independently of page presentation.
-/// </summary>
-/// <param name="capabilities">Selects the existing SelfHosted or SaaS admission path.</param>
-/// <param name="queue">Admits the existing in-memory SelfHosted job.</param>
-/// <param name="runs">Authorizes and persists the existing SaaS admission.</param>
-public sealed class CloudDeploymentAdmission(
-    IDeploymentCapabilities capabilities,
-    IDeploymentJobQueue queue,
-    ICloudDeploymentRunService runs)
+/// <summary>Builds and enqueues a deployment using the operator's connected accounts.</summary>
+/// <param name="queue">Admits the cloud job to the deployment worker.</param>
+public sealed class CloudDeploymentAdmission(IDeploymentJobQueue queue)
 {
     /// <summary>
     ///     Admits a connected cloud request using unchanged metadata, defaults and credential fields.
     /// </summary>
     /// <param name="request">Verified connections and confirmed deployment settings; never log the request.</param>
     /// <param name="token">The existing admission cancellation token.</param>
-    /// <returns>The SaaS receipt, or null after SelfHosted queue admission; port failures propagate unchanged.</returns>
-    public async Task<CloudDeploymentReceipt?> StartAsync(CloudDeploymentAdmissionRequest request,
+    public async Task StartAsync(CloudDeploymentAdmissionRequest request,
         CancellationToken token = default)
     {
         var metadata = new ProjectMetadataDto
             { TargetFramework = "net10.0", DotNetVersion = "10.0", IsWebProject = true };
-
-        if (!capabilities.LocalDeploymentsEnabled)
-            return await runs.StartAsync(new CloudDeploymentStart(request.Owner, request.Config.ProjectId,
-                request.IdempotencyKey!, request.RepositoryOwner, request.RepositoryName, request.GitHubToken,
-                request.Config, metadata, request.ProjectName, "."), token);
 
         await queue.EnqueueAsync(new CloudDeploymentJob(new CloudDeploymentRequestDto
         {
@@ -68,7 +52,5 @@ public sealed class CloudDeploymentAdmission(
             RepositoryOwner = request.RepositoryOwner,
             RepositoryName = request.RepositoryName
         }), token);
-
-        return null;
     }
 }

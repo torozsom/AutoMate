@@ -4,12 +4,10 @@ using Application.Abstractions.GitHub;
 using Domain.DTO.Azure;
 using Domain.DTO.GitHub;
 using Infrastructure.GitHub.Api;
-using Infrastructure.GitHub.Authentication;
 using Infrastructure.GitHub.Secrets;
 using Infrastructure.GitHub.Workflows;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -94,9 +92,9 @@ public sealed class GitHubContractTests
         Assert.Equal(started.AddMinutes(2), job.CompletedAt);
     }
 
-    /// <summary>Private repository metadata, federation issuer and numeric App IDs retain their contracts.</summary>
+    /// <summary>Private repository metadata and the federation issuer retain their contracts.</summary>
     [Fact]
-    public void Provider_metadata_and_app_configuration_preserve_values()
+    public void Provider_metadata_preserves_values()
     {
         var repository = new GitHubRepositoryDto { IsPrivate = true };
         using var json = JsonDocument.Parse(JsonSerializer.Serialize(repository));
@@ -104,11 +102,6 @@ public sealed class GitHubContractTests
         var federation = new AzureOidcSetupResultDto { Issuer = "https://token.actions.githubusercontent.com" };
         using var federationJson = JsonDocument.Parse(JsonSerializer.Serialize(federation));
         Assert.Equal(federation.Issuer, federationJson.RootElement.GetProperty("Issuer").GetString());
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(
-            new Dictionary<string, string?> { ["GitHubApp:AppId"] = "123456" }).Build();
-        var options = new GitHubAppOptions { AppId = 1 };
-        configuration.GetSection("GitHubApp").Bind(options);
-        Assert.Equal(123456, options.AppId);
     }
 
     /// <summary>Captures a dispatch request before its HTTP message/content are disposed.</summary>

@@ -16,10 +16,6 @@ public partial class ProjectInventoryTable
     [Parameter]
     public bool AzureConnected { get; set; }
 
-    /// <summary>Local hosting capability.</summary>
-    [Parameter]
-    public bool LocalEnabled { get; set; }
-
     /// <summary>Existing process-local admission state.</summary>
     [Parameter]
     public Func<Guid, bool> IsDeploying { get; set; } = _ => false;

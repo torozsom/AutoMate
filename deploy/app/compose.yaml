@@ -34,7 +34,6 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${AUTOMATE_PLATFORM_OTLP_ENDPOINT:-}
       OTEL_EXPORTER_OTLP_PROTOCOL: ${AUTOMATE_PLATFORM_OTLP_PROTOCOL:-grpc}
       OTEL_EXPORTER_OTLP_HEADERS: ${AUTOMATE_PLATFORM_OTLP_HEADERS:-}
-      HostingProfile__Mode: SelfHosted
       ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=automate;Username=automate;Password=${POSTGRES_PASSWORD:?Set the infrastructure PostgreSQL password}
       ConnectionStrings__Redis: redis:6379,password=${REDIS_PASSWORD:?Set the infrastructure Redis password}
       TelemetryStorage__Backend: LokiMimir

@@ -74,12 +74,11 @@ live in Infrastructure, as documented in the navigation map:
 
 ### Local development hosting
 
-Run AutoMate through `deploy/infrastructure`, `deploy/telemetry` and `deploy/app`, each with `docker compose up -d`.
-The [local setup guide](deploy/README.md) describes the startup order and private settings. Both ASP.NET hosts run in
-Development mode; the internal `SelfHosted` capability setting enables local filesystem discovery and Docker deployment.
+AutoMate runs as a self-hosted application. For IDE development, start its Docker dependencies with
+`./deploy/manage.ps1 start -ide`, then run Web using the HTTPS launch profile. [First-time setup](#first-time-setup)
 
 `/health` provides lightweight liveness; `/health/ready` checks AI configuration and durable queue readiness.
-See [probe status codes and scope](Web/Configs/README.md).
+See [probe status codes and scope](Web/Configs/).
 
 The [AI analysis and security monitoring guide](docs/ai-analysis-operations.md) defines operator dashboard signals,
 read-only backlog queries, initial alert conditions and incident responses. Collector/backends and alert routing are
@@ -87,7 +86,7 @@ operator-configured; the guide does not enable AI or provision a monitoring stac
 
 AI controls share quota/rate allowances across an owner's projects and reserve conservative cost before provider
 attempts under cluster-wide concurrency guards. Currency defaults to USD and spending defaults to zero. See
-[operator limits, budget configuration and migration](Infrastructure/Ai/README.md).
+[operator limits, budget configuration and migration](Infrastructure/Ai/).
 
 The [staged rollout and shutdown procedure](docs/ai-analysis-operations.md#staged-feature-enablement-and-shutdown)
 uses the default-off flags and approved owner cohort. Reloading AI policy cancels active OpenAI HTTP work locally;
@@ -189,26 +188,42 @@ AutoMate intentionally keeps infrastructure and UI concerns out of the domain mo
 - Microsoft Entra app registration for Azure connection
 - Azure subscription for cloud deployments
 
+### First-time setup
+
+Use PowerShell 7 from the repository root with Docker Desktop running in Linux-container mode.
+
+1. Copy `deploy/infrastructure/.env.example` and `deploy/app/.env.example` to `.env` in their respective folders. Set matching PostgreSQL and Redis passwords in both. Fill in the OAuth credentials and set `PROJECTS_ROOT` to the host directory to make available to containerized Web.
+2. Register `https://localhost:7288/signin-github` and `https://localhost:7288/signin-microsoft` as callback URLs for the respective OAuth clients. Set the GitHub OAuth homepage to `https://localhost:7288`.
+3. Initialize the private telemetry settings. Reuse existing credentials and certificates when available.
+
+   ```powershell
+   ./deploy/telemetry/Initialize-TelemetrySecrets.ps1
+   Copy-Item .telemetry/pilot/compose.env deploy/telemetry/.env
+   ```
+
+4. Copy the generated `TELEMETRY_INGEST_TOKEN` to `deploy/app/.env`. Copy `deploy/development/.env.example` to `deploy/development/.env` and fill in the matching infrastructure passwords and OAuth credentials.
+5. Import the development settings into Web's .NET user secrets and trust the local HTTPS certificate.
+
+   ```powershell
+   ./deploy/Configure-LocalDevelopment.ps1
+   dotnet dev-certs https --trust
+   ```
+
+Keep the generated `.env` files and `.telemetry/` credentials private. Continue with [Start the local stack](#start-the-local-stack).
+
 ### Start the local stack
 
-The three folder-local `.env` files contain private configuration. On a new machine, follow
-[the initial setup instructions](deploy/README.md). With Docker Desktop running in Linux-container mode:
+After completing [first-time setup](#first-time-setup), start the dependencies from the repository root.
 
 ```powershell
-cd deploy/infrastructure
-docker compose up -d
-cd ../telemetry
-docker compose up -d
-cd ../app
-docker compose up -d
+./deploy/manage.ps1 start -ide
 ```
 
-Open [AutoMate](http://localhost:8080). The app stack builds both ASP.NET hosts and waits for its dependencies.
-Web applies checked-in migrations automatically. After source changes, run `docker compose up -d --build` in
-`deploy/app`. Stop the stacks with `docker compose down` in reverse order. Named volumes retain local data.
+Run the Web project with its HTTPS launch profile and open [AutoMate](https://localhost:7288).
+Web applies the metadata migrations automatically. Stop Web in the IDE and run `./deploy/manage.ps1 stop -ide`
+to stop its dependencies. Named volumes retain local data.
 
-OAuth credentials belong in `deploy/app/.env`; do not commit credentials to application settings. The image build
-excludes private environment and telemetry credential files.
+Use Web's .NET user secrets for IDE credentials.
 
 ---
 
@@ -307,14 +322,14 @@ history and AI cost controls are implemented as described below.
 
 ## Deployment history storage
 
-Both hosting profiles require the private disk gateway with Loki for new deployment logs and Mimir for numeric samples.
+AutoMate uses the private disk gateway with Loki for new deployment logs and Mimir for numeric samples.
 PostgreSQL retains metadata and legacy reads/draining; new payload writes and a database fallback are rejected.
 Runtime collection requires background owner opt-in or authorized active viewing. See
 [configuration, quotas and the self-managed pilot](docs/deployment-telemetry.md).
 
 ### AI deployment diagnostics
 
-Both profiles implement owner-authorized manual analysis and globally opt-in automatic failure analysis through a
+AutoMate provides owner-authorized manual analysis and globally opt-in automatic failure analysis through a
 durable leased queue. The project page exposes exact-project consent, request/refresh and cancellation, safe state
 guidance and validated results; advice is never executed. Active work can be canceled and terminal results deleted
 through the owner-authorized API. Context stays in memory; validated guidance and control metadata use PostgreSQL.
@@ -329,12 +344,12 @@ See [architecture, onboarding and ordered metadata upgrades](docs/ai-analysis.md
 [monitoring and shutdown](docs/ai-analysis-operations.md), [pilot acceptance](docs/ai-analysis-rollout.md) and
 [implementation decisions](docs/adr/0003-ai-analysis-execution-and-rollout.md). Provider/account/model/region approvals,
 live migration application and an internal pilot remain pending; [AI rollout record](docs/ai-analysis-rollout.md) tracks those gates.
-The [owned PostgreSQL verification runner](deploy/verification/README.md) tests migrations/shared locks without using
+The [owned PostgreSQL verification runner](deploy/verification/Test-AiPostgres.ps1) tests migrations/shared locks without using
 an application database. [Azure OpenAI preparation](docs/azure-openai-integration-plan.md) records the requested next
 adapter and remaining resource/identity/deployment inputs; Azure egress is not enabled.
 
 AutoMate's platform OpenTelemetry logs now include fixed security/analysis audit events, GUID correlation scopes and
-uniform service/environment/version/hosting-profile resources. See [platform observability](Application/Diagnostics/README.md)
+uniform service, environment and version attributes. See [platform observability](Application/Diagnostics/)
 for coverage and supported export/redaction boundaries. Deployment log/metric persistence continues through Loki/Mimir.
 
 ## Engineering verification
@@ -344,7 +359,7 @@ behavioral changes. [CI - Build and test](.github/workflows/verify.yml) checks p
 separate jobs for a warning-free Release build/.NET tests, JavaScript behavior tests, browser verification and source
 hygiene. The .NET job publishes rendered fixtures for the browser job, avoiding a second build. TRX results and
 browser screenshots are retained as workflow artifacts. The console layout audit remains advisory for its known
-200% zoom baseline; see [browser verification](Test/Web/Browser/README.md).
+200% zoom baseline; see [browser verification](Test/Web/Browser/).
 Rider's built-in formatter owns C# code layout. Pull requests use `git diff --check` on changed C# lines to reject
 trailing whitespace and added blank lines at EOF, accepting both LF and CRLF line endings. CI does not impose
 `dotnet format` indentation or wrapping on Rider-formatted code. `.editorconfig` and Directory.Build.props provide
@@ -496,7 +511,7 @@ a pre-analysis restore/build, and reassess those additional features before enab
 
 [Test](Test/README.md) contains broad regression coverage organized into Infra, App and Web modules.
 [Tests](Tests/README.md) contains unit tests for Docker, Templating, Scanning, AI policy, GitHub logs, text redaction,
-cloud orchestration and presentation state, with 162 discovered cases across the project, including independently reported theory rows.
+cloud orchestration and presentation state, with 161 discovered cases across the project, including independently reported theory rows.
 The original three modules retain ten test files each; all migrated input scenarios and assertions are retained.
 Run `dotnet test AutoMate.slnx` for both projects or `dotnet test Tests/Tests.csproj` for isolated unit tests only.
-The root `docs/` directory is local-only and ignored by Git; project and module READMEs remain versioned.
+The root `docs/` directory is local-only and ignored by Git; the solution and project root READMEs remain versioned.

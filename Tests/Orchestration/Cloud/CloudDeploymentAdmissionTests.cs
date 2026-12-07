@@ -1,10 +1,8 @@
 using System.Reflection;
-using Application.Abstractions.Hosting;
 using Application.Orchestration.Cloud;
 using Application.Orchestration.Jobs;
 using Domain.DTO.Azure;
 using Domain.DTO.Deployment;
-using Domain.Enums.Deployments;
 using Xunit;
 
 namespace Tests.Orchestration.Cloud;
@@ -15,26 +13,18 @@ namespace Tests.Orchestration.Cloud;
 public sealed class CloudDeploymentAdmissionTests
 {
     /// <summary>
-    ///     Both profiles retain the same request fields and use exactly their existing admission port.
+    ///     The deployment queue receives the connected credentials and confirmed deployment settings.
     /// </summary>
-    /// <returns>Completes after the selected admission port accepts the request.</returns>
-    /// <param name="localEnabled">Whether the local deployment admission profile is enabled.</param>
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Admission_preserves_profile_routing_and_payload(bool localEnabled)
+    [Fact]
+    public async Task Admission_enqueues_the_confirmed_deployment()
     {
         var config = new DeploymentConfigDto { ProjectId = Guid.NewGuid(), ProjectName = "fixture" };
         var azure = new AzureCloudCredentialsDto { AccessToken = "synthetic-azure" };
         var request = new CloudDeploymentAdmissionRequest(Guid.NewGuid(), config, "owner", "repo", "app",
-            "synthetic-github", azure, "stable-key");
-        var receipt = new CloudDeploymentReceipt(Guid.NewGuid(), CloudRunPhase.Queued, DateTimeOffset.UtcNow, null);
+            "synthetic-github", azure);
         var calls = 0;
-        var capabilities = Port<IDeploymentCapabilities>((_, _) => localEnabled);
-
         var queue = Port<IDeploymentJobQueue>((method, args) =>
         {
-            Assert.True(localEnabled);
             Assert.Equal(nameof(IDeploymentJobQueue.EnqueueAsync), method!.Name);
             var job = Assert.IsType<CloudDeploymentJob>(args![0]);
             Assert.Same(config, job.Request.Config);
@@ -55,36 +45,9 @@ public sealed class CloudDeploymentAdmissionTests
             return ValueTask.CompletedTask;
         });
 
-        var runs = Port<ICloudDeploymentRunService>((method, args) =>
-        {
-            Assert.False(localEnabled);
-            Assert.Equal(nameof(ICloudDeploymentRunService.StartAsync), method!.Name);
-            var start = Assert.IsType<CloudDeploymentStart>(args![0]);
-            Assert.Same(config, start.Config);
-            Assert.Equal(request.Owner, start.UserId);
-            Assert.Equal(config.ProjectId, start.ProjectId);
-            Assert.Equal("stable-key", start.IdempotencyKey);
-            Assert.Equal("synthetic-github", start.UserGitHubAccessToken);
-            Assert.Equal("owner", start.RepositoryOwner);
-            Assert.Equal("repo", start.RepositoryName);
-            Assert.Equal("app", start.CsProjectName);
-            Assert.Equal(".", start.RepositoryRoot);
-            Assert.Equal("net10.0", start.Metadata.TargetFramework);
-            Assert.Equal("10.0", start.Metadata.DotNetVersion);
-            Assert.True(start.Metadata.IsWebProject);
-
-            calls++;
-
-            return Task.FromResult(receipt);
-        });
-
-        var actual = await new CloudDeploymentAdmission(capabilities, queue, runs).StartAsync(request);
+        await new CloudDeploymentAdmission(queue).StartAsync(request);
 
         Assert.Equal(1, calls);
-
-        if (localEnabled) Assert.Null(actual);
-
-        else Assert.Same(receipt, actual);
     }
 
     /// <summary>

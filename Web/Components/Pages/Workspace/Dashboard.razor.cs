@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using Application.Abstractions.Hosting;
 using Application.Abstractions.Scanning;
 using Application.Data.Apps;
 using Application.Data.Users;
@@ -75,12 +74,6 @@ public partial class Dashboard : ComponentBase, IDisposable
     /// <summary>Whether initial owned data is being loaded.</summary>
     private bool _isLoading = true;
 
-    /// <summary>Stable retry key while one cloud submission is pending.</summary>
-    private string? _pendingCloudIdempotencyKey;
-
-    /// <summary>Project associated with the pending cloud retry key.</summary>
-    private Guid _pendingCloudProjectId;
-
     /// <summary>Serializes deployment preparation before queue admission.</summary>
     private Guid? _preparingProject;
 
@@ -134,10 +127,6 @@ public partial class Dashboard : ComponentBase, IDisposable
     /// <summary>Discovers deployment metadata and configuration variables.</summary>
     [Inject]
     private IProjectScannerService ProjectScanner { get; set; } = null!;
-
-    /// <summary>Server-enforced hosting-profile capability flags.</summary>
-    [Inject]
-    private IDeploymentCapabilities DeploymentCapabilities { get; set; } = null!;
 
     /// <summary>Application navigation and absolute-link generation.</summary>
     [Inject]
@@ -419,12 +408,6 @@ public partial class Dashboard : ComponentBase, IDisposable
     {
         ClearMessages();
 
-        if (app.SourceType == SourceType.Local && !DeploymentCapabilities.LocalDeploymentsEnabled)
-        {
-            _globalErrorMessage = "Local Docker deployments are available only in a self-hosted AutoMate installation.";
-            return;
-        }
-
         if (app.SourceType == SourceType.Remote)
         {
             if (!_isAzureConnected)
@@ -528,23 +511,7 @@ public partial class Dashboard : ComponentBase, IDisposable
 
             try
             {
-                if (!DeploymentCapabilities.LocalDeploymentsEnabled)
-                {
-                    if (_pendingCloudProjectId != finalConfig.ProjectId)
-                    {
-                        _pendingCloudProjectId = finalConfig.ProjectId;
-                        _pendingCloudIdempotencyKey = null;
-                    }
-
-                    _pendingCloudIdempotencyKey ??= Guid.NewGuid().ToString("N");
-                    await preparation.StartAsync(finalConfig, repository.Owner, repository.Name,
-                        cloudApp.Name, _pendingCloudIdempotencyKey);
-                    _pendingCloudIdempotencyKey = null;
-                }
-                else
-                {
-                    await preparation.StartAsync(finalConfig, repository.Owner, repository.Name, cloudApp.Name, null);
-                }
+                await preparation.StartAsync(finalConfig, repository.Owner, repository.Name, cloudApp.Name);
 
                 if (_disposed || owner != _currentUserId) return;
                 _globalSuccessMessage =
@@ -838,12 +805,6 @@ public partial class Dashboard : ComponentBase, IDisposable
                 return;
             }
 
-            if (!DeploymentCapabilities.LocalDeploymentsEnabled)
-            {
-                _globalErrorMessage = "Local deployments are disabled on this host.";
-                return;
-            }
-
             var latest = app.CsProjects
                 .SelectMany(project => project.Deployments)
                 .OrderByDescending(deployment => deployment.CreatedAt)
@@ -942,8 +903,6 @@ public partial class Dashboard : ComponentBase, IDisposable
                 _isAzureConnected = false;
                 _removeProject = null;
                 _showAzureConnect = false;
-                _pendingCloudIdempotencyKey = null;
-                _pendingCloudProjectId = Guid.Empty;
                 _deployingStates.Clear();
 
                 HideConfigModal();

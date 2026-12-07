@@ -1,6 +1,5 @@
 using Domain.Entities;
 using Domain.Entities.Ai;
-using Domain.Entities.Cloud;
 using Domain.Entities.Deployments;
 using Domain.Entities.Diagnostics;
 using Domain.Entities.Projects;
@@ -58,18 +57,6 @@ public class AutoMateDbContext(
 
     /// <summary>Archive deletion outbox without cascading owner/project foreign keys.</summary>
     public DbSet<DeploymentArchiveCleanup> DeploymentArchiveCleanups => Set<DeploymentArchiveCleanup>();
-
-    /// <summary>Durable SaaS cloud deployment requests.</summary>
-    public DbSet<CloudDeploymentRun> CloudDeploymentRuns => Set<CloudDeploymentRun>();
-
-    /// <summary>Transactional launch wakeups.</summary>
-    public DbSet<CloudRunOutbox> CloudRunOutbox => Set<CloudRunOutbox>();
-
-    /// <summary>Verified GitHub webhook receipts.</summary>
-    public DbSet<CloudWebhookDelivery> CloudWebhookDeliveries => Set<CloudWebhookDelivery>();
-
-    /// <summary>Cluster-visible GitHub installation cooldowns.</summary>
-    public DbSet<CloudInstallationBudget> CloudInstallationBudgets => Set<CloudInstallationBudget>();
 
     /// <summary>Tracked deployment diagnostic records metadata exposed for persistence queries.</summary>
     public DbSet<DeploymentDiagnosticRecord> DeploymentDiagnosticRecords => Set<DeploymentDiagnosticRecord>();

@@ -22,7 +22,7 @@
         {
             var deploying = IsDeploying(project.Id);
             var stopping = IsStopping(project.Id);
-            var disabled = deploying || stopping || (project.SourceType == SourceType.Remote ? !AzureConnected : !LocalEnabled);
+            var disabled = deploying || stopping || (project.SourceType == SourceType.Remote && !AzureConnected);
             <tr @key="project.Id">
                 <td data-label="Project"><a class="inventory-name" href="@($"/project/{project.Id}")"><i
                             class="bi @(project.SourceType == SourceType.Remote ? "bi-github" : "bi-folder2-open")"
@@ -45,7 +45,7 @@
                                 @onclick="() => OnDeploy.InvokeAsync(project.Id)"
                                 title="@(project.SourceType == SourceType.Remote && !AzureConnected ? "Connect Azure to deploy" : "Deploy project")">@(deploying ? "Queued / deploying…" : "Deploy")</button>
                         <button class="btn btn-sm btn-outline-danger"
-                                disabled="@(deploying || stopping || !LocalEnabled || project.SourceType != SourceType.Local || project.Status != DeploymentStatus.Running)"
+                                disabled="@(deploying || stopping || project.SourceType != SourceType.Local || project.Status != DeploymentStatus.Running)"
                                 @onclick="() => OnStop.InvokeAsync(project.Id)"
                                 aria-label="@($"Stop {project.Name}")"
                                 title="@(project.SourceType == SourceType.Remote ? "Stop cloud deployments in your cloud provider's portal" : "Stop deployment")">@(stopping ? "Queued / stopping…" : "Stop")</button>

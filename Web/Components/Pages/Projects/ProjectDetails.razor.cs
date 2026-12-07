@@ -2,7 +2,6 @@ using System.Globalization;
 using Application.Abstractions.Diagnostics.Events;
 using Application.Abstractions.Diagnostics.Metrics;
 using Application.Abstractions.Docker;
-using Application.Abstractions.Hosting;
 using Application.Abstractions.Scanning;
 using Application.Data.Apps;
 using Application.Data.Users;
@@ -36,10 +35,10 @@ namespace Web.Components.Pages.Projects;
 public partial class ProjectDetails : ComponentBase, IAsyncDisposable
 {
     /// <summary>Stops database-backed status and terminal catch-up when the page closes.</summary>
-    private readonly CancellationTokenSource _cloudPollCancellation = new();
+    private readonly CancellationTokenSource _historyPollCancellation = new();
 
     /// <summary>Prevents overlapping status refreshes in one Blazor circuit.</summary>
-    private readonly SemaphoreSlim _cloudPollGate = new(1, 1);
+    private readonly SemaphoreSlim _historyPollGate = new(1, 1);
 
     /// <summary>Latest compatibility CPU and memory display text by resource.</summary>
     private readonly Dictionary<string, (string Cpu, string Memory)> _containerMetrics = new();
@@ -85,11 +84,8 @@ public partial class ProjectDetails : ComponentBase, IAsyncDisposable
     /// <summary>Initialized build terminal component, or null before rendering.</summary>
     private Terminal? _buildTerminal;
 
-    /// <summary>Background refresh task for multi-instance SaaS deployments.</summary>
-    private Task? _cloudPollTask;
-
-    /// <summary>Newest durable SaaS run displayed by this page.</summary>
-    private CloudDeploymentReceipt? _cloudRunReceipt;
+    /// <summary>Background refresh task for status and terminal history.</summary>
+    private Task? _historyPollTask;
 
     /// <summary>User-editable deployment configuration for the open form.</summary>
     private DeploymentConfigDto? _currentDeployConfig;
@@ -135,9 +131,6 @@ public partial class ProjectDetails : ComponentBase, IAsyncDisposable
 
     /// <summary>Rejects terminal replies overtaken by navigation or a deployment replacement.</summary>
     private long _pageGeneration;
-
-    /// <summary>Stable key used if the current SaaS admission request is retried.</summary>
-    private string? _pendingCloudIdempotencyKey;
 
     /// <summary>Fixed recoverable metadata-read guidance; provider details never reach markup.</summary>
     private string? _projectReadError;
@@ -224,13 +217,9 @@ public partial class ProjectDetails : ComponentBase, IAsyncDisposable
     [Inject]
     private IDeploymentStatusNotifier DeploymentStatusNotifier { get; set; } = null!;
 
-    /// <summary>Local Docker operations permitted by the hosting profile.</summary>
+    /// <summary>Checks local Docker connectivity.</summary>
     [Inject]
     private IDockerService DockerService { get; set; } = null!;
-
-    /// <summary>Server-enforced hosting-profile capability flags.</summary>
-    [Inject]
-    private IDeploymentCapabilities DeploymentCapabilities { get; set; } = null!;
 
     /// <summary>Reviewed operational logger for the component.</summary>
     [Inject]
@@ -245,17 +234,17 @@ public partial class ProjectDetails : ComponentBase, IAsyncDisposable
     {
         _analysisDisposed = true;
         _pageGeneration++;
-        await _cloudPollCancellation.CancelAsync();
-        if (_cloudPollTask is not null)
+        await _historyPollCancellation.CancelAsync();
+        if (_historyPollTask is not null)
             try
             {
-                await _cloudPollTask;
+                await _historyPollTask;
             }
             catch (OperationCanceledException)
             {
             }
 
-        _cloudPollGate.Dispose();
+        _historyPollGate.Dispose();
         DeploymentStatusNotifier.OnStatusChanged -= OnDeploymentStatusChanged;
         DeploymentJobQueue.StateChanged -= OnQueueStateChanged;
 
@@ -267,7 +256,7 @@ public partial class ProjectDetails : ComponentBase, IAsyncDisposable
             await _hubConnection.DisposeAsync();
         }
 
-        _cloudPollCancellation.Dispose();
+        _historyPollCancellation.Dispose();
         GC.SuppressFinalize(this);
     }
 
@@ -281,8 +270,6 @@ public partial class ProjectDetails : ComponentBase, IAsyncDisposable
         var status = GetLatestStatus();
         var queueState = DeploymentJobQueue.GetProjectState(ProjectId);
         return _isDeploying || status == DeploymentStatus.Starting ||
-               _cloudRunReceipt?.Phase is CloudRunPhase.Queued or CloudRunPhase.Preparing or
-                   CloudRunPhase.AwaitingWorkflow or CloudRunPhase.WorkflowRunning ||
                queueState.QueuedDeployments > 0 || queueState.ActiveDeployments > 0;
     }
 
@@ -331,13 +318,6 @@ public partial class ProjectDetails : ComponentBase, IAsyncDisposable
     {
         if (_app == null) return;
 
-        if (_app.SourceType == SourceType.Local && !DeploymentCapabilities.LocalDeploymentsEnabled)
-        {
-            _workflowStatusMessage =
-                "Local Docker deployments are available only in a self-hosted AutoMate installation.";
-            return;
-        }
-
         if (_app.SourceType == SourceType.Remote)
         {
             _selectedProjectPath = string.Empty;
@@ -366,12 +346,6 @@ public partial class ProjectDetails : ComponentBase, IAsyncDisposable
         if (_app.SourceType != SourceType.Local)
         {
             _workflowStatusMessage = "Stop cloud deployments in your cloud provider's portal.";
-            return;
-        }
-
-        if (!DeploymentCapabilities.LocalDeploymentsEnabled)
-        {
-            _workflowStatusMessage = "Local Docker deployments are disabled for this AutoMate instance.";
             return;
         }
 
@@ -470,7 +444,7 @@ public partial class ProjectDetails : ComponentBase, IAsyncDisposable
     }
 
     /// <summary>
-    ///     Queues the confirmed remote deployment through the hosting-profile admission path and reports
+    ///     Queues the confirmed remote deployment through the deployment queue and reports
     ///     safe failures.
     /// </summary>
     /// <param name="finalConfig">Confirmed deployment configuration, including secret values that must not enter logs.</param>
@@ -502,18 +476,7 @@ public partial class ProjectDetails : ComponentBase, IAsyncDisposable
 
         try
         {
-            if (!DeploymentCapabilities.LocalDeploymentsEnabled)
-            {
-                _pendingCloudIdempotencyKey ??= Guid.NewGuid().ToString("N");
-                _cloudRunReceipt = await preparation.StartAsync(finalConfig, repository.Owner,
-                    repository.Name, _app.Name, _pendingCloudIdempotencyKey);
-                _pendingCloudIdempotencyKey = null;
-                UpdateCloudRunMessage();
-            }
-            else
-            {
-                await preparation.StartAsync(finalConfig, repository.Owner, repository.Name, _app.Name, null);
-            }
+            await preparation.StartAsync(finalConfig, repository.Owner, repository.Name, _app.Name);
 
             _workflowStatusMessage = "GitHub Actions workflow has been queued.";
             StateHasChanged();
@@ -546,7 +509,7 @@ public partial class ProjectDetails : ComponentBase, IAsyncDisposable
         await LoadCurrentProjectAsync();
 
         if (_app is not null)
-            _cloudPollTask = PollTerminalHistoryAsync(_cloudPollCancellation.Token);
+            _historyPollTask = PollTerminalHistoryAsync(_historyPollCancellation.Token);
     }
 
     /// <summary>
@@ -578,7 +541,7 @@ public partial class ProjectDetails : ComponentBase, IAsyncDisposable
         ResetTerminalState();
 
         if (_hubConnection?.State == HubConnectionState.Connected)
-            await _hubConnection.SendAsync("LeaveProjectGroup", previousProject, _cloudPollCancellation.Token);
+            await _hubConnection.SendAsync("LeaveProjectGroup", previousProject, _historyPollCancellation.Token);
 
         await LoadCurrentProjectAsync();
         _rejoinPending = true;
@@ -597,7 +560,7 @@ public partial class ProjectDetails : ComponentBase, IAsyncDisposable
             _projectReadError = null;
             await LoadCurrentProjectCoreAsync();
         }
-        catch (OperationCanceledException) when (_analysisDisposed || _cloudPollCancellation.IsCancellationRequested)
+        catch (OperationCanceledException) when (_analysisDisposed || _historyPollCancellation.IsCancellationRequested)
         {
         }
         catch (Exception error)
@@ -619,8 +582,8 @@ public partial class ProjectDetails : ComponentBase, IAsyncDisposable
         {
             _isLoading = true;
             await LoadCurrentProjectAsync();
-            if (_app is not null && _cloudPollTask is null)
-                _cloudPollTask = PollTerminalHistoryAsync(_cloudPollCancellation.Token);
+            if (_app is not null && _historyPollTask is null)
+                _historyPollTask = PollTerminalHistoryAsync(_historyPollCancellation.Token);
         }
         else
         {
@@ -633,7 +596,7 @@ public partial class ProjectDetails : ComponentBase, IAsyncDisposable
     {
         var project = ProjectId;
         var generation = _pageGeneration;
-        var token = _cloudPollCancellation.Token;
+        var token = _historyPollCancellation.Token;
 
         await using var scope = ScopeFactory.CreateAsyncScope();
 
@@ -651,17 +614,7 @@ public partial class ProjectDetails : ComponentBase, IAsyncDisposable
         _terminalDeploymentId = GetLatestDeployment()?.Id;
         _activeTab = app?.SourceType == SourceType.Remote ? "github-actions" : "build";
         _databaseTabs = [];
-        _cloudRunReceipt = null;
         _workflowStatusMessage = null;
-
-        if (app is { SourceType: SourceType.Remote } && !DeploymentCapabilities.LocalDeploymentsEnabled)
-        {
-            var receipt = await scope.ServiceProvider.GetRequiredService<ICloudDeploymentRunService>()
-                .GetLatestForProjectAsync(_currentUserId, project, token);
-            if (project != ProjectId || generation != _pageGeneration || token.IsCancellationRequested) return;
-            _cloudRunReceipt = receipt;
-            UpdateCloudRunMessage();
-        }
 
         if (app is { SourceType: SourceType.Local } && app.CsProjects.FirstOrDefault(csp => csp.IsWebProject) is
             { } csProject)
@@ -738,28 +691,13 @@ public partial class ProjectDetails : ComponentBase, IAsyncDisposable
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
         while (await timer.WaitForNextTickAsync(cancellationToken))
         {
-            if (!await _cloudPollGate.WaitAsync(0, cancellationToken)) continue;
+            if (!await _historyPollGate.WaitAsync(0, cancellationToken)) continue;
             try
             {
                 await InvokeAsync(async () =>
                 {
                     if (_analysisDisposed || _isLoading) return;
                     await RefreshProjectAsync();
-
-                    if (_app?.SourceType == SourceType.Remote && !DeploymentCapabilities.LocalDeploymentsEnabled)
-                    {
-                        var project = ProjectId;
-                        var generation = _pageGeneration;
-                        await using var scope = ScopeFactory.CreateAsyncScope();
-                        var receipt = await scope.ServiceProvider.GetRequiredService<ICloudDeploymentRunService>()
-                            .GetLatestForProjectAsync(_currentUserId, project, cancellationToken);
-
-                        if (project != ProjectId || generation != _pageGeneration ||
-                            cancellationToken.IsCancellationRequested) return;
-
-                        _cloudRunReceipt = receipt;
-                        UpdateCloudRunMessage();
-                    }
 
                     if (_hubConnection?.State == HubConnectionState.Connected) await JoinLogHubGroupAsync();
                     StateHasChanged();
@@ -775,28 +713,9 @@ public partial class ProjectDetails : ComponentBase, IAsyncDisposable
             }
             finally
             {
-                _cloudPollGate.Release();
+                _historyPollGate.Release();
             }
         }
-    }
-
-    /// <summary>
-    ///     Shows durable queue age and workflow phase after reloads and cross-instance updates.
-    /// </summary>
-    private void UpdateCloudRunMessage()
-    {
-        _workflowStatusMessage = _cloudRunReceipt?.Phase switch
-        {
-            CloudRunPhase.Queued =>
-                $"Queued for {Math.Max(0, (int)(DateTimeOffset.UtcNow - _cloudRunReceipt.QueuedAt).TotalSeconds)} seconds.",
-            CloudRunPhase.Preparing => "Configuring Azure and GitHub for deployment...",
-            CloudRunPhase.AwaitingWorkflow => "GitHub Actions workflow is queued.",
-            CloudRunPhase.WorkflowRunning => "GitHub Actions workflow is running.",
-            CloudRunPhase.Succeeded => "GitHub Actions workflow completed successfully.",
-            CloudRunPhase.Failed => _cloudRunReceipt.FailureReason ?? "Cloud deployment failed.",
-            CloudRunPhase.TimedOut => _cloudRunReceipt.FailureReason ?? "Cloud workflow monitoring timed out.",
-            _ => _workflowStatusMessage
-        };
     }
 
 
@@ -913,7 +832,7 @@ public partial class ProjectDetails : ComponentBase, IAsyncDisposable
                     if (project == ProjectId) _projectReadError = null;
                 }
                 catch (OperationCanceledException) when (_analysisDisposed ||
-                                                         _cloudPollCancellation.IsCancellationRequested)
+                                                         _historyPollCancellation.IsCancellationRequested)
                 {
                 }
                 catch (Exception error)
@@ -941,7 +860,7 @@ public partial class ProjectDetails : ComponentBase, IAsyncDisposable
         await using var scope = ScopeFactory.CreateAsyncScope();
 
         var view = await ReadProjectViewAsync(scope.ServiceProvider, project, _currentUserId,
-            _cloudPollCancellation.Token);
+            _historyPollCancellation.Token);
 
         var app = view?.Project;
 
@@ -1259,7 +1178,7 @@ public partial class ProjectDetails : ComponentBase, IAsyncDisposable
                             Logger.LogInformation("Log hub connection rejoined the project group for project {ProjectId}.",
                                 ProjectId);
                         }
-                        catch (OperationCanceledException) when (_cloudPollCancellation.IsCancellationRequested)
+                        catch (OperationCanceledException) when (_historyPollCancellation.IsCancellationRequested)
                         {
                             // Navigation ended this page's subscription; no UI remains to report a failure to.
                         }
@@ -1324,10 +1243,10 @@ public partial class ProjectDetails : ComponentBase, IAsyncDisposable
 
                     try
                     {
-                        await _hubConnection.StartAsync(_cloudPollCancellation.Token);
+                        await _hubConnection.StartAsync(_historyPollCancellation.Token);
                         await JoinLogHubGroupAsync();
                     }
-                    catch (OperationCanceledException) when (_cloudPollCancellation.IsCancellationRequested)
+                    catch (OperationCanceledException) when (_historyPollCancellation.IsCancellationRequested)
                     {
                         // Reload/navigation cancels initial connection and replay without a failure notice.
                     }
@@ -1355,10 +1274,10 @@ public partial class ProjectDetails : ComponentBase, IAsyncDisposable
     /// <returns>A task representing completion of this operation, including any awaited callbacks.</returns>
     private async Task JoinLogHubGroupAsync()
     {
-        if (_analysisDisposed || _cloudPollCancellation.IsCancellationRequested || _hubConnection is null ||
+        if (_analysisDisposed || _historyPollCancellation.IsCancellationRequested || _hubConnection is null ||
             _hubConnection.State != HubConnectionState.Connected) return;
 
-        await _terminalReplayGate.WaitAsync(_cloudPollCancellation.Token);
+        await _terminalReplayGate.WaitAsync(_historyPollCancellation.Token);
 
         try
         {
@@ -1375,7 +1294,7 @@ public partial class ProjectDetails : ComponentBase, IAsyncDisposable
 
             var history = await _hubConnection.InvokeAsync<DeploymentTerminalHistory>("JoinProjectGroup",
                 project, active ? deployment : null, secureToken, _terminalReplay.LastOrderId,
-                _cloudPollCancellation.Token);
+                _historyPollCancellation.Token);
 
             await InvokeAsync(async () =>
             {
@@ -1441,7 +1360,7 @@ public partial class ProjectDetails : ComponentBase, IAsyncDisposable
     /// <returns>A task representing completion of this operation, including any awaited callbacks.</returns>
     private async Task RestoreMetricSnapshotAsync()
     {
-        if (_analysisDisposed || _cloudPollCancellation.IsCancellationRequested ||
+        if (_analysisDisposed || _historyPollCancellation.IsCancellationRequested ||
             !CanReplayTerminalHistory() || !_terminalDeploymentId.HasValue ||
             DateTimeOffset.UtcNow < _nextMetricReplayAt) return;
 
@@ -1450,7 +1369,7 @@ public partial class ProjectDetails : ComponentBase, IAsyncDisposable
         var deploymentId = _terminalDeploymentId.Value;
         var projectId = ProjectId;
         var generation = _pageGeneration;
-        var token = _cloudPollCancellation.Token;
+        var token = _historyPollCancellation.Token;
 
         try
         {

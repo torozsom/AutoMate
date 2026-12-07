@@ -2,7 +2,6 @@ using Infrastructure.Data;
 using Infrastructure.Migrations.AnalysisQueue;
 using Infrastructure.Migrations.AnalysisResults;
 using Infrastructure.Migrations.Checkpoints;
-using Infrastructure.Migrations.CloudRuns;
 using Infrastructure.Migrations.Identity;
 using Infrastructure.Migrations.RetentionAndPolicy;
 using Infrastructure.Migrations.Telemetry;
@@ -28,13 +27,9 @@ public sealed class MigrationDiscoveryTests
             ("20260928212104_AddAzureContainerAppLogCheckpoints", new AddAzureContainerAppLogCheckpoints()),
             ("20261002062913_AddDeploymentDiagnosticsAndAiAnalysis", new AddDeploymentDiagnosticsAndAiAnalysis()),
             ("20261002144610_AddTerminalLogReplay", new AddTerminalLogReplay()),
-            ("20261003101739_AddSaasCloudRuns", new AddSaasCloudRuns()),
-            ("20261003103139_AddCloudInstallationBudget", new AddCloudInstallationBudget()),
-            ("20261003105303_AddCloudWebhookBranch", new AddCloudWebhookBranch()),
-            ("20261003105945_AddCloudAdmissionIndexes", new AddCloudAdmissionIndexes()),
             ("20261003161839_AddSpecializedTelemetryStorage", new AddSpecializedTelemetryStorage()),
             ("20261003170209_AddTelemetryBufferAccounting", new AddTelemetryBufferAccounting()),
-            ("20261004111715_AddSaaSTelemetryAnalytics", new AddSaaSTelemetryAnalytics()),
+            ("20261004111715_AddSaaSTelemetryAnalytics", new AddDeploymentTelemetryAnalytics()),
             ("20261004112450_AddCloudTelemetryCollectorLeases", new AddCloudTelemetryCollectorLeases()),
             ("20261004201350_AddAiAnalysisResultProvenance", new AddAiAnalysisResultProvenance()),
             ("20261005091947_AddAnalysisQueueLeases", new AddAnalysisQueueLeases()),
@@ -54,6 +49,11 @@ public sealed class MigrationDiscoveryTests
         var provider = db.Database.ProviderName ??
                        throw new InvalidOperationException("A relational provider is required.");
         Assert.Equal(expected.Select(entry => entry.Id), discovered.Migrations.Keys);
+        Assert.False(db.Database.HasPendingModelChanges());
+        var installScript = db.GetService<IMigrator>().GenerateScript();
+        Assert.Contains("CREATE TABLE deployment_daily_telemetry", installScript);
+        Assert.DoesNotContain("cloud_deployment_runs", installScript);
+
         foreach (var entry in expected)
         {
             Assert.Equal(entry.Migration.GetType(), discovered.Migrations[entry.Id].AsType());

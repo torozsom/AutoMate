@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Threading.Channels;
-using Application.Abstractions.Hosting;
 using Application.Orchestration.Cloud;
 using Application.Orchestration.Jobs;
 using Application.Orchestration.Local;
@@ -606,7 +605,6 @@ public sealed class DeploymentJobWorkerTests
             services.AddSingleton(Tracker);
             services.AddScoped<ILocalDeploymentOrchestrator, FakeLocal>();
             services.AddScoped<ICloudDeploymentOrchestrator, FakeCloud>();
-            services.AddSingleton<IDeploymentCapabilities>(new Capabilities());
             services.AddSingleton<IDeploymentStatusNotifier>(new DeploymentStatusNotifier(
                 NullLogger<DeploymentStatusNotifier>.Instance));
             services.AddSingleton(Options.Create(
@@ -805,17 +803,5 @@ public sealed class DeploymentJobWorkerTests
 
             return new Deployment();
         }
-    }
-
-    /// <summary>
-    ///     Enables both deployment capabilities for scheduling fixtures.
-    /// </summary>
-    private sealed class Capabilities : IDeploymentCapabilities
-    {
-        /// <summary>Whether fixture capabilities permit local deployment.</summary>
-        public bool LocalDeploymentsEnabled => true;
-
-        /// <summary>Whether fixture capabilities permit cloud deployment.</summary>
-        public bool CloudDeploymentsEnabled => true;
     }
 }

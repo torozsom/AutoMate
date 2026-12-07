@@ -6,7 +6,6 @@ using Domain.Defaults;
 using Domain.DTO.GitHub;
 using Domain.DTO.Templating;
 using Domain.Enums.GitHub;
-using Infrastructure.GitHub.Authentication;
 using Infrastructure.GitHub.Secrets;
 using Infrastructure.GitHub.Workflows;
 using Microsoft.Extensions.Caching.Distributed;
@@ -67,52 +66,31 @@ public sealed class GitHubService : IGitHubService
     }
 
     /// <summary>
-    ///     Finds a recent commit containing a durable deployment marker after an uncertain push
-    ///     result.
+    ///     Honors Retry-After and primary reset headers for GitHub API requests.
     /// </summary>
-    /// <param name="accessToken">The provider access token; never include it in diagnostics.</param>
-    /// <param name="repoOwner">The GitHub repository owner or organization.</param>
-    /// <param name="repoName">The GitHub repository name.</param>
-    /// <param name="branchName">The repository branch used for deployment assets or workflow selection.</param>
-    /// <param name="marker">The stable deployment marker used to find an existing generated commit.</param>
-    /// <param name="cancellationToken">Cancels the operation when supported by the underlying work.</param>
-    /// <returns>
-    ///     A task returning the matching deployment commit SHA, or null when no marked commit
-    ///     exists.
-    /// </returns>
-    /// <exception cref="InvalidOperationException">
-    ///     Unable to verify the prior AutoMate commit in this branch's recent history.
+    /// <param name="response">The GitHub HTTP response.</param>
+    /// <exception cref="GitHubRateLimitException">
+    ///     GitHub reports a rate limit with a retry deadline.
     /// </exception>
-    public async Task<string?> FindDeploymentCommitAsync(string accessToken, string repoOwner, string repoName,
-        string branchName, string marker, CancellationToken cancellationToken = default)
+    private static void ThrowIfRateLimited(HttpResponseMessage response)
     {
-        for (var page = 1; page <= 10; page++)
-        {
-            var path = $"repos/{Uri.EscapeDataString(repoOwner)}/{Uri.EscapeDataString(repoName)}/commits" +
-                       $"?sha={Uri.EscapeDataString(branchName)}&per_page=100&page={page}";
-            using var request = GitHubApiRequestFactory.Create(accessToken, HttpMethod.Get, path);
-            using var response = await _httpClient.SendAsync(request, cancellationToken);
-            if (response.StatusCode == HttpStatusCode.NotFound) return null;
-            GitHubAppCredentials.ThrowIfRateLimited(response);
-            response.EnsureSuccessStatusCode();
-            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-            using var payload = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
-            var commits = payload.RootElement.EnumerateArray().ToArray();
-            foreach (var item in commits)
-            {
-                if (!item.TryGetProperty("commit", out var commit) ||
-                    !commit.TryGetProperty("message", out var message) ||
-                    !message.GetString()!.Contains(marker, StringComparison.Ordinal)) continue;
-                return item.GetProperty("sha").GetString();
-            }
-
-            if (commits.Length < 100) return null;
-        }
-
-        throw new InvalidOperationException(
-            "Unable to verify the prior AutoMate commit in this branch's recent history.");
+        if ((int)response.StatusCode != 429 && (int)response.StatusCode != 403) return;
+        var remainingZero = response.Headers.TryGetValues("X-RateLimit-Remaining", out var remaining) &&
+                            remaining.FirstOrDefault() == "0";
+        if ((int)response.StatusCode == 403 && response.Headers.RetryAfter is null && !remainingZero)
+            return;
+        var now = DateTimeOffset.UtcNow;
+        var retryAt = response.Headers.RetryAfter?.Delta is { } delta
+            ? now.Add(delta)
+            : response.Headers.RetryAfter?.Date ?? now.AddMinutes(1);
+        if (response.Headers.TryGetValues("X-RateLimit-Reset", out var resets) &&
+            long.TryParse(resets.FirstOrDefault(), out var epoch))
+            retryAt = DateTimeOffset.FromUnixTimeSeconds(epoch) > retryAt
+                ? DateTimeOffset.FromUnixTimeSeconds(epoch)
+                : retryAt;
+        if (retryAt < now) retryAt = now.AddMinutes(1);
+        throw new GitHubRateLimitException(retryAt);
     }
-
 
     /// <summary>
     ///     Asynchronously retrieves the list of repositories for the authenticated user from
@@ -319,7 +297,7 @@ public sealed class GitHubService : IGitHubService
         using var publicKeyRequest = GitHubApiRequestFactory.Create(accessToken, HttpMethod.Get,
             $"repos/{repoOwner}/{repoName}/actions/secrets/public-key");
         using var publicKeyResponse = await _httpClient.SendAsync(publicKeyRequest, cancellationToken);
-        GitHubAppCredentials.ThrowIfRateLimited(publicKeyResponse);
+        ThrowIfRateLimited(publicKeyResponse);
         publicKeyResponse.EnsureSuccessStatusCode();
 
         var publicKey = await publicKeyResponse.Content.ReadFromJsonAsync<GitHubRepositoryPublicKey>(JsonOptions,
@@ -343,7 +321,7 @@ public sealed class GitHubService : IGitHubService
                 options: JsonOptions);
 
             using var response = await _httpClient.SendAsync(request, cancellationToken);
-            GitHubAppCredentials.ThrowIfRateLimited(response);
+            ThrowIfRateLimited(response);
             response.EnsureSuccessStatusCode();
 
             _logger.LogInformation("GitHub repository secret upserted.");
@@ -386,7 +364,7 @@ public sealed class GitHubService : IGitHubService
         request.Content = JsonContent.Create(new GitHubWorkflowDispatchRequest(branchName), options: JsonOptions);
 
         using var response = await _httpClient.SendAsync(request, cancellationToken);
-        GitHubAppCredentials.ThrowIfRateLimited(response);
+        ThrowIfRateLimited(response);
         response.EnsureSuccessStatusCode();
 
         _logger.LogInformation("GitHub workflow dispatched.");
@@ -428,7 +406,7 @@ public sealed class GitHubService : IGitHubService
             $"repos/{repoOwner}/{repoName}/actions/runs?branch={Uri.EscapeDataString(branchName)}&per_page=20");
 
         using var response = await _httpClient.SendAsync(request, cancellationToken);
-        GitHubAppCredentials.ThrowIfRateLimited(response);
+        ThrowIfRateLimited(response);
         response.EnsureSuccessStatusCode();
 
         var runsResponse = await response.Content.ReadFromJsonAsync<GitHubWorkflowRunsResponse>(JsonOptions,
@@ -489,7 +467,7 @@ public sealed class GitHubService : IGitHubService
             using var request = GitHubApiRequestFactory.Create(accessToken, HttpMethod.Get,
                 $"repos/{repoOwner}/{repoName}/actions/runs/{runId}/jobs?filter=latest&per_page=100&page={page}");
             using var response = await _httpClient.SendAsync(request, cancellationToken);
-            GitHubAppCredentials.ThrowIfRateLimited(response);
+            ThrowIfRateLimited(response);
             response.EnsureSuccessStatusCode();
 
             var responseBody = await response.Content.ReadFromJsonAsync<GitHubWorkflowJobsResponse>(JsonOptions,
@@ -557,7 +535,7 @@ public sealed class GitHubService : IGitHubService
     {
         var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead,
             cancellationToken);
-        GitHubAppCredentials.ThrowIfRateLimited(response);
+        ThrowIfRateLimited(response);
         var redirectLocation = response.Headers.Location;
         if ((int)response.StatusCode is < 300 or >= 400 || redirectLocation is null)
             return response;

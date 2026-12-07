@@ -6,7 +6,6 @@ using Application.Abstractions.Ai.Context;
 using Application.Abstractions.Ai.Execution;
 using Application.Abstractions.Diagnostics.Events;
 using Application.Abstractions.Diagnostics.Metrics;
-using Application.Abstractions.Hosting;
 using Application.Ai.Context;
 using Application.Data.Apps;
 using Application.Data.Users;
@@ -50,7 +49,6 @@ public sealed class TelemetryPageRenderingTests
         var registrations = new ServiceCollection().AddLogging().AddAuthorizationCore()
             .AddSingleton<IJSRuntime, StaticJs>().AddSingleton<AuthenticationStateProvider, FixtureAuthentication>()
             .AddSingleton<AntiforgeryStateProvider, ConsoleRenderingTests.PreviewAntiforgery>()
-            .AddSingleton<IDeploymentCapabilities>(new ConsoleRenderingTests.PreviewCapabilities(true))
             .AddSingleton<IConfiguration>(new ConfigurationBuilder().Build())
             .AddSingleton(DispatchProxy.Create<IUserService, UnusedUserService>())
             .AddSingleton<IDeploymentHistoryService, FixtureHistory>()

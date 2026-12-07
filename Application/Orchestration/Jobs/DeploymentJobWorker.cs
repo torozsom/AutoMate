@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Text.RegularExpressions;
-using Application.Abstractions.Hosting;
 using Application.Diagnostics;
 using Application.Orchestration.Cloud;
 using Application.Orchestration.Local;
@@ -21,16 +20,12 @@ namespace Application.Orchestration.Jobs;
 ///     Creates an independent dependency scope for each admitted deployment operation.
 /// </param>
 /// <param name="statusNotifier">Publishes deployment transitions to in-process subscribers.</param>
-/// <param name="capabilities">
-///     The hosting profile capabilities used to gate local and cloud operations.
-/// </param>
 /// <param name="options">The current validated options used by this operation.</param>
 /// <param name="logger">The logger used for fixed operational events without diagnostic payloads.</param>
 public sealed partial class DeploymentJobWorker(
     IDeploymentJobQueue queue,
     IServiceScopeFactory scopeFactory,
     IDeploymentStatusNotifier statusNotifier,
-    IDeploymentCapabilities capabilities,
     IOptions<DeploymentConcurrencyOptions> options,
     ILogger<DeploymentJobWorker> logger) : BackgroundService
 {
@@ -338,22 +333,14 @@ public sealed partial class DeploymentJobWorker(
         switch (job)
         {
             case LocalDeploymentJob localJob:
-                if (!capabilities.LocalDeploymentsEnabled)
-                    throw new InvalidOperationException(
-                        "Local Docker deployments are disabled for this AutoMate instance.");
                 await scope.ServiceProvider.GetRequiredService<ILocalDeploymentOrchestrator>()
                     .DeployLocalProjectAsync(localJob.Config, cancellationToken);
                 break;
             case CloudDeploymentJob cloudJob:
-                if (!capabilities.CloudDeploymentsEnabled)
-                    throw new InvalidOperationException("Cloud deployments are disabled for this AutoMate instance.");
                 await scope.ServiceProvider.GetRequiredService<ICloudDeploymentOrchestrator>()
                     .DeployCloudProjectAsync(cloudJob.Request, cancellationToken);
                 break;
             case StopLocalDeploymentJob stopJob:
-                if (!capabilities.LocalDeploymentsEnabled)
-                    throw new InvalidOperationException(
-                        "Local Docker deployments are disabled for this AutoMate instance.");
                 await scope.ServiceProvider.GetRequiredService<ILocalDeploymentOrchestrator>()
                     .StopDeploymentAsync(stopJob.ProjectId, stopJob.ProjectName, stopJob.CsProjectPath,
                         cancellationToken);

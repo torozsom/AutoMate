@@ -1,5 +1,4 @@
 using System.Reflection;
-using Application.Abstractions.Hosting;
 using Application.Abstractions.Scanning;
 using Domain.DTO.Deployment;
 using Domain.Entities.Projects;
@@ -28,15 +27,10 @@ public sealed class DeploymentFailurePrivacyTests
 
         Assert.IsAssignableFrom<OperationalLoggingTests.PortProxy>(scanner).Call = (_, _) =>
             Task.FromException<DeploymentConfigDto>(new IOException("private-path-password"));
-        var capabilities = DispatchProxy.Create<IDeploymentCapabilities, OperationalLoggingTests.PortProxy>();
-
-        Assert.IsAssignableFrom<OperationalLoggingTests.PortProxy>(capabilities).Call = (_, _) => true;
         var type = typeof(Dashboard);
 
         type.GetProperty("ProjectScanner", BindingFlags.NonPublic | BindingFlags.Instance)!
             .SetValue(component, scanner);
-        type.GetProperty("DeploymentCapabilities", BindingFlags.NonPublic | BindingFlags.Instance)!
-            .SetValue(component, capabilities);
         var app = new Domain.Entities.Projects.Application
         {
             Name = "fixture",

@@ -24,7 +24,7 @@ public sealed class SafeTraceProcessor(PlatformTelemetryPolicy policy) : BasePro
         "deployment.diagnostic.persist", "deployment.diagnostic.deliver", "deployment.signalr.join",
         "deployment.signalr.leave", "deployment.signalr.replay", "deployment.signalr.send", "deployment.local.execute",
         "docker.compose.execute", "docker.image.build", "docker.daemon.events", "docker.container.logs",
-        "docker.metrics.stream", "github.workflow.query", "github.workflow.observe", "github.jobs.query",
+        "docker.metrics.stream", "github.workflow.query", "github.jobs.query",
         "github.logs.download", "azure.runtime.poll", "azure.logs.query", "azure.metrics.query"
     ];
 

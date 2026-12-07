@@ -1,4 +1,3 @@
-using Application.Abstractions.Hosting;
 using Application.Abstractions.Scanning;
 using Application.Data.Apps;
 using Application.Data.Users;
@@ -57,10 +56,6 @@ public partial class LocalGitRepos : ComponentBase, IDisposable
     [Inject]
     private ILocalSystemScannerService SystemScannerService { get; set; } = null!;
 
-    /// <summary>Server-enforced hosting-profile capability flags.</summary>
-    [Inject]
-    private IDeploymentCapabilities DeploymentCapabilities { get; set; } = null!;
-
     /// <summary>Isolates EF-backed operations from the shared Blazor circuit lifetime.</summary>
     [Inject]
     private ScopedApplicationOperations Operations { get; set; } = null!;
@@ -93,13 +88,6 @@ public partial class LocalGitRepos : ComponentBase, IDisposable
     /// <returns>A task representing completion of this operation, including any awaited callbacks.</returns>
     protected override async Task OnInitializedAsync()
     {
-        if (!DeploymentCapabilities.LocalDeploymentsEnabled)
-        {
-            _statusMessage = "Local filesystem access is available only in a self-hosted AutoMate installation.";
-            _isErrorStatus = true;
-            return;
-        }
-
         _currentUserId = await Operations.RunAsync<IUserService, Guid>(users =>
             AuthenticatedUserResolver.GetCurrentUserIdAsync(
                 AuthStateProvider, users, _componentCancellation.Token));
@@ -113,12 +101,6 @@ public partial class LocalGitRepos : ComponentBase, IDisposable
     /// <returns>A task representing completion of this operation, including any awaited callbacks.</returns>
     private async Task StartScanAsync()
     {
-        if (!DeploymentCapabilities.LocalDeploymentsEnabled)
-        {
-            SetStatusMessage("Local filesystem access is disabled for this AutoMate instance.", true);
-            return;
-        }
-
         if (string.IsNullOrWhiteSpace(_searchPath)) return;
 
         _isScanning = true;
@@ -175,12 +157,6 @@ public partial class LocalGitRepos : ComponentBase, IDisposable
     /// <returns>A task representing completion of this operation, including any awaited callbacks.</returns>
     private async Task SaveProjectAsync(LocalProjectDto project, CsProjectDto csproject)
     {
-        if (!DeploymentCapabilities.LocalDeploymentsEnabled)
-        {
-            SetStatusMessage("Local projects cannot be saved in this AutoMate instance.", true);
-            return;
-        }
-
         if (_currentUserId == Guid.Empty)
         {
             SetStatusMessage("You need to be logged in to save projects.", true);

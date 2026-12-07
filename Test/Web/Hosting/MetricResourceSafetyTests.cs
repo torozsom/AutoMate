@@ -38,10 +38,10 @@ public sealed class MetricResourceSafetyTests
     {
         var resource = ResourceBuilder.CreateEmpty().AddAttributes(new Dictionary<string, object>
                 { ["private-extra"] = "private-token" }).Clear()
-            .AddDetector(new SafeResourceDetector(new DiagnosticRedactor(), service, environment, "1.0.0", "SaaS"))
+            .AddDetector(new SafeResourceDetector(new DiagnosticRedactor(), service, environment, "1.0.0"))
             .Build().Attributes.ToDictionary(pair => pair.Key, pair => pair.Value);
 
-        Assert.Equal(5, resource.Count);
+        Assert.Equal(4, resource.Count);
         Assert.True(Guid.TryParse(resource["service.instance.id"].ToString(), out _));
         Assert.Equal(expectedService, resource["service.name"]);
         Assert.Equal(expectedEnvironment, resource["deployment.environment"]);

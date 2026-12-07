@@ -17,7 +17,7 @@ public sealed class EndpointDiscoveryTests
         [
             new StaticAssetsEndpoint(), new AzureLoginEndpoint(), new GitHubLoginEndpoint(),
             new LoginEndpoint(), new LogoutEndpoint(), new DeploymentAnalysisEndpoint(),
-            new DeploymentHistoryEndpoint(), new GitHubAppWebhookEndpoint(), new RazorComponentsEndpoint()
+            new DeploymentHistoryEndpoint(), new RazorComponentsEndpoint()
         ];
         var registrations = new ServiceCollection();
         Assert.Same(registrations, registrations.AddEndpoints());

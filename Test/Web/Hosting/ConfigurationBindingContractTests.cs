@@ -7,7 +7,6 @@ using Infrastructure.Diagnostics.Policy;
 using Infrastructure.Diagnostics.Storage;
 using Infrastructure.Docker.Runtime;
 using Infrastructure.Email;
-using Infrastructure.GitHub.Authentication;
 using Infrastructure.Observability.OpenTelemetry;
 using Microsoft.Extensions.Configuration;
 
@@ -47,21 +46,6 @@ public sealed class ConfigurationBindingContractTests
             PersistenceTimeoutSeconds = 20,
             DeliveryTimeoutSeconds = 4,
             LiveMetricIntervalMilliseconds = 1500
-        });
-    }
-
-    /// <summary>All configured CloudSaas values survive binding instead of reverting to defaults.</summary>
-    [Fact]
-    public void CloudSaasOptions_preserves_configured_values()
-    {
-        AssertBinding("CloudSaas", new CloudSaasOptions
-        {
-            MaxQueuedPerUser = 17,
-            MaxActivePerUser = 3,
-            MaxActivePerInstallation = 5,
-            MaxActiveGlobally = 40,
-            MaxActivePerWorker = 6,
-            SchedulerPollSeconds = 4
         });
     }
 
@@ -163,19 +147,6 @@ public sealed class ConfigurationBindingContractTests
             SenderName = "Fixture",
             SmtpHost = "smtp.example.test",
             SmtpPort = 2525
-        });
-    }
-
-    /// <summary>All configured GitHubApp values survive binding instead of reverting to defaults.</summary>
-    [Fact]
-    public void GitHubAppOptions_preserves_configured_values()
-    {
-        AssertBinding("GitHubApp", new GitHubAppOptions
-        {
-            AppId = 123L,
-            AppSlug = "fixture-app",
-            PrivateKeyPem = "synthetic-key",
-            WebhookSecret = "synthetic-webhook-secret"
         });
     }
 

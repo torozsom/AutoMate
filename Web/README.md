@@ -14,15 +14,15 @@ composition root. The project references Application, Domain and Infrastructure.
 
 | Module                                   | Responsibility                                                      |
 |------------------------------------------|---------------------------------------------------------------------|
-| [Components](Components/README.md)       | Document shell, routed pages, shared controls and layout.           |
-| [Configs](Configs/README.md)             | Composition root, authentication, host pipeline and options.        |
-| [Extensions](Extensions/README.md)       | Deterministic endpoint discovery/registration.                      |
-| [Hubs](Hubs/README.md)                   | Authorized project streams and typed browser callbacks.             |
-| [Observability](Observability/README.md) | SDK export safety, resource/metric policy and HTTP audit.           |
-| [Properties](Properties/README.md)       | Local IDE launch profiles.                                          |
-| [Routes](Routes/README.md)               | HTTP endpoint contract and concrete mappings.                       |
-| [Services](Services/README.md)           | Web transport, independent operation scopes and presentation state. |
-| [wwwroot](wwwroot/README.md)             | Styles, first-party browser modules, fonts and bundled libraries.   |
+| [Components](Components/)       | Document shell, routed pages, shared controls and layout.           |
+| [Configs](Configs/)             | Composition root, authentication, host pipeline and options.        |
+| [Extensions](Extensions/)       | Deterministic endpoint discovery/registration.                      |
+| [Hubs](Hubs/)                   | Authorized project streams and typed browser callbacks.             |
+| [Observability](Observability/) | SDK export safety, resource/metric policy and HTTP audit.           |
+| [Properties](Properties/)       | Local IDE launch profiles.                                          |
+| [Routes](Routes/)               | HTTP endpoint contract and concrete mappings.                       |
+| [Services](Services/)           | Web transport, independent operation scopes and presentation state. |
+| [wwwroot](wwwroot/)             | Styles, first-party browser modules, fonts and bundled libraries.   |
 
 ## Usage and integration
 
@@ -58,8 +58,8 @@ listener/observer disposal. Preserve generated/vendor files and licenses.
 - [Use-case contracts](../Application/README.md)
 - [Implementations](../Infrastructure/README.md)
 - [Solution map](../navigation.md)
-- [Web tests](../Test/Web/README.md)
-- [Local IDE workflow](../deploy/README.md#preferred-workflow-web-in-the-ide)
+- [Web tests](../Test/Web/)
+- [Local IDE workflow](../README.md#start-the-local-stack)
 
 Web consumes the shared Infrastructure.Observability.OpenTelemetry registration. Request audits and authorization
 remain Web concerns; SDK processors/options/views are shared with Telemetry. Live metric callbacks retain compatibility

@@ -10,15 +10,6 @@ namespace Domain.DTO.Deployment;
 /// </summary>
 public record CloudDeploymentRequestDto
 {
-    /// <summary>Durable SaaS run, when launch and workflow monitoring are separated.</summary>
-    public Guid? SaasRunId { get; init; }
-
-    /// <summary>Current launch lease owner, used to reject a stale worker before committing.</summary>
-    public Guid? SaasLeaseOwner { get; init; }
-
-    /// <summary>Returns after committing rather than holding the launch worker for workflow polling.</summary>
-    public bool DeferWorkflowMonitoring { get; init; }
-
     /// <summary>Initiating AutoMate account used to resolve current Azure monitoring authorization.</summary>
     public Guid RequestingUserId { get; init; }
 

@@ -58,28 +58,6 @@ internal sealed class GitHubWorkflowMonitor(
     private readonly TimeSpan _workflowPollDelay = TimeSpan.FromSeconds(Math.Clamp(options.PollIntervalSeconds, 1, 60));
 
     /// <summary>
-    ///     Collects one webhook-triggered snapshot without occupying a launch worker while waiting.
-    /// </summary>
-    /// <param name="request">
-    ///     Validated operation request containing the selected resource scope and metadata.
-    /// </param>
-    /// <param name="deployment">Tracked deployment metadata used for this exact launch or history scope.</param>
-    /// <param name="run">Verified cloud control record or provider workflow-run metadata.</param>
-    /// <param name="cancellationToken">Cancels the underlying operation when observed.</param>
-    /// <returns>A task representing completion of the asynchronous operation.</returns>
-    public async Task ObserveWorkflowRunAsync(CloudDeploymentRequestDto request, Deployment deployment,
-        GitHubWorkflowRunDto run, CancellationToken cancellationToken)
-    {
-        await DeploymentTracing.RunAsync(DeploymentOperation.GitHubObserve, request.Config.ProjectId, deployment.Id,
-            cancellationToken, async () =>
-            {
-                await StreamRunAsync(request, deployment, run, cancellationToken);
-                if (string.Equals(run.Status, "completed", StringComparison.OrdinalIgnoreCase))
-                    await ReconcileFinalLogsAsync(request, deployment, run, cancellationToken);
-            });
-    }
-
-    /// <summary>
     ///     Polls the matched run until terminal state, publishing progress before completed-run
     ///     logs.
     /// </summary>

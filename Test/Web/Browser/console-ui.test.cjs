@@ -57,7 +57,7 @@ const server = http.createServer(
                  */
                 e => errors.push(e.message));
             const url = 'http://127.0.0.1:' + server.address().port;
-            for (const name of ['overview', 'projects', 'azure', 'github', 'local', 'landing', 'login', 'register', 'verify', 'configuration', 'details', 'history', 'overview-saas', 'projects-saas', 'azure-saas']) {
+            for (const name of ['overview', 'projects', 'azure', 'github', 'local', 'landing', 'login', 'register', 'verify', 'configuration', 'details', 'history']) {
                 for (const theme of ['light', 'dark']) {
                     for (const width of [360, 768, 1440]) {
                         await page.setViewportSize({width, height: 960});

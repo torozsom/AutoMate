@@ -201,7 +201,7 @@ public sealed class ProjectDetailsMetricRecoveryTests
     /// <returns>The configured cancellation token source instance or response for this scenario.</returns>
     private static CancellationTokenSource Cancellation(ProjectDetails page)
     {
-        return (CancellationTokenSource)typeof(ProjectDetails).GetField("_cloudPollCancellation",
+        return (CancellationTokenSource)typeof(ProjectDetails).GetField("_historyPollCancellation",
                 BindingFlags.Instance | BindingFlags.NonPublic)!
             .GetValue(page)!;
     }

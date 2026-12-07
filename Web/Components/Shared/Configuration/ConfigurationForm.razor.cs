@@ -1,4 +1,3 @@
-using Application.Abstractions.Hosting;
 using Application.Abstractions.Scanning;
 using Application.Orchestration.Cloud;
 using Domain.Defaults;
@@ -30,19 +29,6 @@ public partial class ConfigurationForm : ComponentBase
 
     /// <summary>Safe feedback without configuration values or filesystem details.</summary>
     private string? _variableLoadMessage;
-
-    /// <summary>Hosting mode determines the cloud registry guidance and defaults.</summary>
-    [Inject]
-    private IDeploymentCapabilities DeploymentCapabilities { get; set; } = null!;
-
-    /// <summary>Provides the public GitHub App installation URL in SaaS mode.</summary>
-    [Inject]
-    private IConfiguration Configuration { get; set; } = null!;
-
-    /// <summary>Public installation URL for the configured AutoMate GitHub App.</summary>
-    private string? GitHubAppInstallUrl => string.IsNullOrWhiteSpace(Configuration["GitHubApp:AppSlug"])
-        ? null
-        : $"https://github.com/apps/{Uri.EscapeDataString(Configuration["GitHubApp:AppSlug"]!)}/installations/new";
 
 
     /// <summary>The deployment configuration settings for the project being deployed.</summary>
@@ -242,12 +228,12 @@ public partial class ConfigurationForm : ComponentBase
 
 
     /// <summary>
-    ///     Derives Azure resource names and the hosting-profile registry default.
+    ///     Derives Azure resource names and the registry default.
     /// </summary>
     /// <param name="projectName">Project name used to derive resource defaults.</param>
     /// <param name="environmentName">Selected deployment environment.</param>
-    /// <returns>Generated resource-group, app and registry defaults for the selected profile.</returns>
-    private CloudDefaults BuildCloudDefaults(string projectName, string environmentName)
+    /// <returns>Generated resource-group, app and registry defaults.</returns>
+    private static CloudDefaults BuildCloudDefaults(string projectName, string environmentName)
     {
         var resourceName = NormalizeResourceName(projectName);
         var environmentSuffix = GetEnvironmentSuffix(environmentName);
@@ -256,7 +242,7 @@ public partial class ConfigurationForm : ComponentBase
         return new CloudDefaults(
             $"{baseName}-rg",
             $"{baseName}-app",
-            DeploymentCapabilities.LocalDeploymentsEnabled ? "ghcr.io" : string.Empty);
+            "ghcr.io");
     }
 
 

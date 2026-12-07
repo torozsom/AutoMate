@@ -3,7 +3,6 @@ using System.Text.Json;
 using Application.Abstractions.Ai.Execution;
 using Application.Abstractions.Diagnostics.Events;
 using Application.Abstractions.Docker;
-using Application.Abstractions.Hosting;
 using Application.Ai.Context;
 using Application.Ai.Policy;
 using Application.Orchestration.Status;
@@ -260,7 +259,7 @@ public sealed class AnalysisAdmissionTests
         var verificationToken = verificationDeadline.Token;
         var notifier = new DeploymentStatusNotifier(NullLogger<DeploymentStatusNotifier>.Instance);
         var orchestrator = new LocalDeploymentOrchestrator(db, null!, null!, null!, null!,
-            new DeploymentCapabilities(true, false), new CancelingDiagnostics(cancellation),
+            new CancelingDiagnostics(cancellation),
             NullLogger<LocalDeploymentOrchestrator>.Instance, notifier, new NoLocalDiagnostics());
 
         var project = await db.CsProjects.SingleAsync(verificationToken);
