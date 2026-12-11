@@ -5,7 +5,6 @@ using Application.Abstractions.Docker;
 using Application.Abstractions.Scanning;
 using Application.Data.Apps;
 using Application.Data.Users;
-using Application.Orchestration.Cloud;
 using Application.Orchestration.Jobs;
 using Application.Orchestration.Status;
 using Domain.DTO.Deployment;

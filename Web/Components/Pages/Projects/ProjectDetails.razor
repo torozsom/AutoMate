@@ -127,6 +127,11 @@
             <ProjectSectionNavigation/>
 
             <div class="project-console-body">
+                @if (_workflowStatusMessage is not null)
+                {
+                    <p class="telemetry-notice" role="status">@_workflowStatusMessage</p>
+                }
+
                 <section id="overview" class="console-section" aria-labelledby="overview-title">
                     <h2 id="overview-title" class="visually-hidden">Project status</h2>
                     <div class="overview-layout">

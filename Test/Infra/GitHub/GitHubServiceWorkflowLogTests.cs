@@ -14,6 +14,26 @@ namespace Test.Infra.GitHub;
 /// </summary>
 public sealed class GitHubServiceWorkflowLogTests
 {
+    /// <summary>Preserves the later GitHub reset deadline when the retry interval expires first.</summary>
+    [Fact]
+    public async Task GetWorkflowJobsAsync_reports_the_later_rate_limit_deadline()
+    {
+        var reset = DateTimeOffset.UtcNow.AddMinutes(5).ToUnixTimeSeconds();
+        using var client = new HttpClient(new DelegateHttpMessageHandler(_ =>
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+            response.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(30));
+            response.Headers.Add("X-RateLimit-Reset", reset.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            return response;
+        }));
+        var service = new GitHubService(client, new NoOpDistributedCache(), NullLogger<GitHubService>.Instance);
+
+        var error = await Assert.ThrowsAsync<GitHubRateLimitException>(() =>
+            service.GetWorkflowJobsAsync("github-access-token", "owner", "repository", 42));
+
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(reset), error.RetryAt);
+    }
+
     /// <summary>
     ///     Verifies that OAuth credentials are not sent to GitHub's signed log host.
     /// </summary>

@@ -46,8 +46,8 @@ public record CloudDeploymentRequestDto
     public string RepositoryName { get; init; } = string.Empty;
 
     /// <summary>The branch where AutoMate should commit generated cloud deployment files.</summary>
-    public string BranchName { get; init; } = DeploymentDefaults.CloudDeploymentBranchName;
+    public string BranchName { get; } = DeploymentDefaults.CloudDeploymentBranchName;
 
     /// <summary>The generated workflow file name to dispatch and poll after committing templates.</summary>
-    public string WorkflowFileName { get; init; } = DeploymentDefaults.CloudWorkflowFileName;
+    public string WorkflowFileName { get; } = DeploymentDefaults.CloudWorkflowFileName;
 }
