@@ -15,7 +15,6 @@ using Application.Abstractions.Diagnostics.Redaction;
 using Application.Abstractions.Docker;
 using Application.Abstractions.Email;
 using Application.Abstractions.GitHub;
-using Application.Abstractions.Hosting;
 using Application.Abstractions.Logging;
 using Application.Abstractions.Scanning;
 using Application.Abstractions.Templating;
@@ -38,7 +37,6 @@ using Infrastructure.ApplicationServices.Auth;
 using Infrastructure.ApplicationServices.Data.Apps;
 using Infrastructure.ApplicationServices.Data.Users;
 using Infrastructure.ApplicationServices.Orchestration.CloudPreparation;
-using Infrastructure.ApplicationServices.Orchestration.CloudRuns;
 using Infrastructure.ApplicationServices.Orchestration.Lifecycle;
 using Infrastructure.ApplicationServices.Orchestration.Local;
 using Infrastructure.Azure.ContainerApps;
@@ -56,8 +54,6 @@ using Infrastructure.Diagnostics.Storage;
 using Infrastructure.Docker.Runtime;
 using Infrastructure.Email;
 using Infrastructure.GitHub.Api;
-using Infrastructure.GitHub.Authentication;
-using Infrastructure.GitHub.Webhooks;
 using Infrastructure.Observability;
 using Infrastructure.Observability.OpenTelemetry;
 using Infrastructure.Scanner.Filesystem;
@@ -120,7 +116,7 @@ public static class ServiceConfiguration
                     timeout: TimeSpan.FromSeconds(5));
 
             // Bind Strongly-Typed Configurations
-            var deploymentCapabilities = builder.AddConfigurations();
+            builder.AddConfigurations();
 
             // Add operational telemetry before registering deployment adapters.
             builder.AddObservability();
@@ -135,7 +131,7 @@ public static class ServiceConfiguration
             builder.AddPresentation();
 
             // Add Business Logic Services
-            builder.Services.RegisterDomainServices(deploymentCapabilities);
+            builder.Services.RegisterDomainServices();
 
             // Register Minimal API Endpoints
             builder.Services.AddEndpoints();
@@ -147,8 +143,7 @@ public static class ServiceConfiguration
         /// <summary>
         ///     Binds application settings to strongly-typed option classes using the Options Pattern.
         /// </summary>
-        /// <returns>Server-enforced capability flags for the configured hosting profile.</returns>
-        private IDeploymentCapabilities AddConfigurations()
+        private void AddConfigurations()
         {
             builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection(EmailOptions.SectionName));
             builder.Services.Configure<DockerOptions>(builder.Configuration.GetSection(DockerOptions.SectionName));
@@ -173,20 +168,6 @@ public static class ServiceConfiguration
                                      options.MaxQueuedJobs is >= 1 and <= 1_000,
                     "Deployment concurrency limits must be within their supported ranges.")
                 .ValidateOnStart();
-
-            builder.Services.AddOptions<CloudSaasOptions>()
-                .Bind(builder.Configuration.GetSection(CloudSaasOptions.SectionName))
-                .Validate(options => options.MaxQueuedPerUser is >= 1 and <= 1_000 &&
-                                     options.MaxActivePerUser is >= 1 and <= 128 &&
-                                     options.MaxActivePerInstallation is >= 1 and <= 128 &&
-                                     options.MaxActiveGlobally is >= 1 and <= 4_096 &&
-                                     options.MaxActivePerWorker is >= 1 and <= 256 &&
-                                     options.SchedulerPollSeconds is >= 1 and <= 60,
-                    "Cloud SaaS admission limits must be within their supported ranges.")
-                .ValidateOnStart();
-
-            builder.Services.AddOptions<GitHubAppOptions>()
-                .Bind(builder.Configuration.GetSection(GitHubAppOptions.SectionName));
 
             builder.Services.AddOptions<AiAnalysisOptions>()
                 .Bind(builder.Configuration.GetSection(AiAnalysisOptions.SectionName))
@@ -239,24 +220,6 @@ public static class ServiceConfiguration
                 options.ClientSecret = builder.Configuration["Authentication:Microsoft:ClientSecret"] ?? string.Empty;
                 options.Scope = AzureMonitorLogsScope;
             });
-
-            var hostingProfile = builder.Configuration.GetSection(HostingProfileOptions.SectionName)
-                .Get<HostingProfileOptions>() ?? new HostingProfileOptions();
-
-            var capabilities = hostingProfile.ToCapabilities();
-
-            if (capabilities is { LocalDeploymentsEnabled: false, CloudDeploymentsEnabled: true })
-                builder.Services.AddOptions<GitHubAppOptions>()
-                    .Validate(options => options.AppId > 0 &&
-                                         !string.IsNullOrWhiteSpace(options.AppSlug) &&
-                                         !string.IsNullOrWhiteSpace(options.PrivateKeyPem) &&
-                                         !string.IsNullOrWhiteSpace(options.WebhookSecret),
-                        "SaaS requires a configured GitHub App ID, slug, signing key, and webhook secret.")
-                    .ValidateOnStart();
-
-            builder.Services.AddSingleton(capabilities);
-            builder.Services.AddSingleton(capabilities);
-            return capabilities;
         }
 
 
@@ -304,10 +267,6 @@ public static class ServiceConfiguration
                 .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false })
                 .AddStandardResilienceHandler();
 
-            services.AddHttpClient<IGitHubAppCredentials, GitHubAppCredentials>()
-                .ObserveOperations(ReviewedHttpClient.GitHub)
-                .AddStandardResilienceHandler();
-
             services.AddSingleton(new AnalysisProviderRegistration("openai", typeof(OpenAiAnalysisProvider),
                 settings => settings.Endpoint == $"https://{settings.ProcessingRegion}.api.openai.com/v1/",
                 () => !string.IsNullOrWhiteSpace(config["AiAnalysis:ApiKey"])));
@@ -339,7 +298,7 @@ public static class ServiceConfiguration
                 })
                 .Bind(config.GetSection(TelemetryStorageOptions.SectionName))
                 .Validate(o => o.DiskGateway,
-                    "AutoMate requires TelemetryStorage:DeliveryMode=DiskGateway in both SelfHosted and SaaS; database payload fallback is disabled.")
+                    "AutoMate requires TelemetryStorage:DeliveryMode=DiskGateway; database payload fallback is disabled.")
                 .ValidateOnStart();
 
             services.AddHttpClient("DeploymentTelemetry", client => client.Timeout = TimeSpan.FromSeconds(15))
@@ -428,24 +387,9 @@ public static class ServiceConfiguration
             services.AddAntiforgery();
 
             // Data Protection (Keeps cookies valid across container restarts)
-            var dataProtection = services.AddDataProtection()
+            services.AddDataProtection()
                 .PersistKeysToDbContext<AutoMateDbContext>()
                 .SetApplicationName(AppName);
-
-            if (string.Equals(config["HostingProfile:Mode"], "SaaS", StringComparison.OrdinalIgnoreCase))
-            {
-                var certificatePath = config["SaaS:DataProtectionCertificatePath"];
-                var certificatePassword = config["SaaS:DataProtectionCertificatePassword"];
-
-                if (string.IsNullOrWhiteSpace(certificatePath) || !File.Exists(certificatePath))
-                    throw new InvalidOperationException(
-                        "SaaS requires a mounted Data Protection certificate for encrypted shared keys.");
-
-                dataProtection.ProtectKeysWithCertificate(
-                    X509CertificateLoader.LoadPkcs12FromFile(certificatePath, certificatePassword,
-                        X509KeyStorageFlags.EphemeralKeySet));
-            }
-
             // Authentication Setup
             services.AddAuthentication(options =>
                 {
@@ -624,51 +568,27 @@ public static class ServiceConfiguration
         /// <summary>
         ///     Registers core domain and application services into the DI container.
         /// </summary>
-        /// <param name="capabilities">Server-enforced hosting-profile capabilities.</param>
-        private void RegisterDomainServices(IDeploymentCapabilities capabilities)
+        private void RegisterDomainServices()
         {
             // Core/Auth Services
             services.AddScoped<IAuthService, AuthService>();
             services.AddScoped<IPasswordHasher<LocalUser>, PasswordHasher<LocalUser>>();
 
-            // Orchestration & Docker. Local services are intentionally absent from SaaS instances.
-            if (capabilities.LocalDeploymentsEnabled)
-            {
-                services.AddScoped<DockerService>();
-                services.AddScoped<IDockerService>(sp => sp.GetRequiredService<DockerService>());
-                services.AddScoped<IDockerDiagnosticSource>(sp => sp.GetRequiredService<DockerService>());
-                services.AddSingleton<LocalDeploymentLogStreamManager>();
-
-                services.AddSingleton<ILocalDeploymentDiagnostics>(sp =>
-                    sp.GetRequiredService<LocalDeploymentLogStreamManager>());
-
-                services.AddHostedService(sp => sp.GetRequiredService<LocalDeploymentLogStreamManager>());
-                services.AddScoped<ILocalDeploymentOrchestrator, LocalDeploymentOrchestrator>();
-                services.AddHostedService<LocalRuntimeRecoveryService>();
-            }
-            else
-            {
-                services.AddScoped<IDockerService, DisabledDockerService>();
-            }
+            // Orchestration and Docker
+            services.AddScoped<DockerService>();
+            services.AddScoped<IDockerService>(sp => sp.GetRequiredService<DockerService>());
+            services.AddScoped<IDockerDiagnosticSource>(sp => sp.GetRequiredService<DockerService>());
+            services.AddSingleton<LocalDeploymentLogStreamManager>();
+            services.AddSingleton<ILocalDeploymentDiagnostics>(sp =>
+                sp.GetRequiredService<LocalDeploymentLogStreamManager>());
+            services.AddHostedService(sp => sp.GetRequiredService<LocalDeploymentLogStreamManager>());
+            services.AddScoped<ILocalDeploymentOrchestrator, LocalDeploymentOrchestrator>();
+            services.AddHostedService<LocalRuntimeRecoveryService>();
 
             services.AddScoped<ICloudDeploymentOrchestrator, CloudDeploymentOrchestrator>();
             services.AddScoped<AzureArmCredentialsProvider>();
-            services.AddScoped<ICloudDeploymentRunService, CloudDeploymentRunService>();
-
-            if (capabilities is { LocalDeploymentsEnabled: false, CloudDeploymentsEnabled: true })
-            {
-                services.AddScoped<IGitHubWebhookReceiver, GitHubWebhookReceiver>();
-                services.AddScoped<CloudRunProcessor>();
-                services.AddScoped<CloudRunMonitor>();
-                services.AddHostedService<CloudDeploymentScheduler>();
-                services.AddHostedService<CloudRunMonitorService>();
-                services.AddHostedService<CloudRunRetentionService>();
-                services.AddHostedService<CloudRunMetricsService>();
-            }
-
             services.AddSingleton<IDeploymentJobQueue, DeploymentJobQueue>();
-            if (capabilities.LocalDeploymentsEnabled)
-                services.AddHostedService<DeploymentJobWorker>();
+            services.AddHostedService<DeploymentJobWorker>();
 
             services.AddScoped<IAzureDeploymentOrchestrator, AzureDeploymentOrchestrator>();
             services.AddSingleton<AzureMonitorLogsTokenProvider>();
@@ -686,8 +606,7 @@ public static class ServiceConfiguration
 
             services.AddSingleton<IDeploymentStatusNotifier, DeploymentStatusNotifier>();
 
-            if (capabilities.LocalDeploymentsEnabled)
-                services.AddHostedService<DeploymentCleanupHostedService>();
+            services.AddHostedService<DeploymentCleanupHostedService>();
 
             services.AddSingleton<ILogStreamer, RealTimeLogStreamer>();
             services.AddSingleton<IDiagnosticRedactor, DiagnosticRedactor>();

@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace Test.Infra.Templating;
 
 /// <summary>
-///     Guards the SaaS ACR path against reintroducing long-lived GHCR pull credentials.
+///     Guards the Azure Container Registry path against reintroducing long-lived GHCR pull credentials.
 /// </summary>
 public sealed class CloudRegistryTemplateTests
 {
@@ -34,7 +34,7 @@ public sealed class CloudRegistryTemplateTests
     }
 
     /// <summary>
-    ///     Generated SaaS assets use OIDC push and pull-only managed identity.
+    ///     Generated deployment assets use OIDC push and pull-only managed identity.
     /// </summary>
     /// <returns>A task completing when the scenario and its assertions finish.</returns>
     [Fact]

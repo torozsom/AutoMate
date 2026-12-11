@@ -1,6 +1,5 @@
 using System.Reflection;
 using Application.Abstractions.Docker;
-using Application.Abstractions.Hosting;
 using Application.Abstractions.Scanning;
 using Application.Data.Apps;
 using Application.Orchestration.Jobs;
@@ -101,7 +100,6 @@ public sealed class ProjectDetailsNotificationTests
         context.Services.AddSingleton(DispatchProxy
             .Create<IProjectScannerService, OperationalLoggingTests.PortProxy>());
         context.Services.AddSingleton(DispatchProxy.Create<IDockerService, OperationalLoggingTests.PortProxy>());
-        context.Services.AddSingleton<IDeploymentCapabilities>(new DeploymentCapabilities(true, true));
         context.Services.AddSingleton<IDeploymentStatusNotifier>(
             new DeploymentStatusNotifier(NullLogger<DeploymentStatusNotifier>.Instance));
         context.Services.AddSingleton<IDeploymentJobQueue>(

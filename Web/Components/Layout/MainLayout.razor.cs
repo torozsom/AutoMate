@@ -1,5 +1,4 @@
 using Application.Abstractions.Docker;
-using Application.Abstractions.Hosting;
 using Microsoft.AspNetCore.Components;
 
 namespace Web.Components.Layout;
@@ -16,11 +15,7 @@ public partial class MainLayout : LayoutComponentBase
     /// <summary>Observed Docker availability, or null before the probe completes.</summary>
     private bool? _isDockerRunning;
 
-    /// <summary>Hosting capabilities gate local connectivity checks.</summary>
-    [Inject]
-    private IDeploymentCapabilities DeploymentCapabilities { get; set; } = null!;
-
-    /// <summary>Local Docker operations permitted by the hosting profile.</summary>
+    /// <summary>Checks local Docker connectivity.</summary>
     [Inject]
     private IDockerService DockerService { get; set; } = null!;
 
@@ -37,7 +32,7 @@ public partial class MainLayout : LayoutComponentBase
     /// <returns>A task representing completion of this operation, including any awaited callbacks.</returns>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender && !_hasCheckedDocker && DeploymentCapabilities.LocalDeploymentsEnabled)
+        if (firstRender && !_hasCheckedDocker)
         {
             _hasCheckedDocker = true;
             await CheckDockerStatusAsync();

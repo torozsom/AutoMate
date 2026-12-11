@@ -1,7 +1,6 @@
 using System.Reflection;
 using System.Runtime.Versioning;
 using System.Security.Claims;
-using Application.Abstractions.Hosting;
 using Application.Data.Apps;
 using Application.Data.Users;
 using Application.Orchestration.Jobs;
@@ -45,12 +44,9 @@ public sealed class ConsoleRenderingTests
     ///     Checks real page structure, link targets and missing-data presentation; emits local review
     ///     fixtures.
     /// </summary>
-    /// <param name="localEnabled">Whether fixture capabilities enable local deployment.</param>
     /// <returns>A task completing when the scenario and its assertions finish.</returns>
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Console_pages_render_accessible_compact_surfaces(bool localEnabled)
+    [Fact]
+    public async Task Console_pages_render_accessible_compact_surfaces()
     {
         var services = new ServiceCollection().AddLogging().AddAuthorizationCore()
             .AddSingleton<IJSRuntime, StaticJs>()
@@ -58,8 +54,7 @@ public sealed class ConsoleRenderingTests
             .AddSingleton<AntiforgeryStateProvider, PreviewAntiforgery>()
             .AddSingleton<NavigationManager, PreviewNavigation>()
             .AddSingleton<IConfiguration>(new ConfigurationBuilder().Build())
-            .AddSingleton<IWorkspaceQuery, PreviewQuery>()
-            .AddSingleton<IDeploymentCapabilities>(new PreviewCapabilities(localEnabled));
+            .AddSingleton<IWorkspaceQuery, PreviewQuery>();
 
         foreach (var type in new[]
                  {
@@ -107,7 +102,6 @@ public sealed class ConsoleRenderingTests
                      ("configuration", typeof(PreviewConfiguration), true), ("verify", typeof(PreviewVerify), false)
                  })
         {
-            if (name == "local" && !localEnabled) continue;
             ((PreviewAuthentication)provider.GetRequiredService<AuthenticationStateProvider>()).Authenticated =
                 authenticated;
             var html = await renderer.Dispatcher.InvokeAsync(async () =>
@@ -121,12 +115,7 @@ public sealed class ConsoleRenderingTests
                 Assert.Contains("UTC", html);
                 Assert.DoesNotContain("All systems operational", html);
                 Assert.Contains("Not recorded", html);
-
-                if (!localEnabled)
-                {
-                    Assert.Contains("Azure deployment workspace", html);
-                    Assert.DoesNotContain("Connecting to Docker", html);
-                }
+                Assert.Contains("Connecting to Docker", html);
             }
 
             if (name == "projects")
@@ -155,7 +144,7 @@ public sealed class ConsoleRenderingTests
                 Assert.Contains("for=\"config-field-1\"", html);
             }
 
-            await File.WriteAllTextAsync(Path.Combine(directory, name + (localEnabled ? "" : "-saas") + ".html"),
+            await File.WriteAllTextAsync(Path.Combine(directory, name + ".html"),
                 Wrap(html));
         }
 
@@ -270,19 +259,6 @@ public sealed class ConsoleRenderingTests
             "<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><link rel='stylesheet' href='/bootstrap.css'><link rel='stylesheet' href='/app.css'><link rel='stylesheet' href='/Web.styles.css'><link rel='stylesheet' href='/telemetry.css'><link rel='stylesheet' href='/console.css'><link rel='stylesheet' href='/obsidian.css'><link rel='stylesheet' href='/lib/bootstrap-icons/font/bootstrap-icons.css'></head><body>" +
             html +
             "<script type='module'>import {attach} from '/js/telemetry-chart.js'; document.querySelectorAll('.telemetry-chart').forEach(attach); import {attachDialog} from '/js/console-ui.js'; document.querySelectorAll('[role=dialog]').forEach(root=>attachDialog(root,{invokeMethodAsync(){root.parentElement.remove(); return Promise.resolve();}})); const menu=document.querySelector('.mobile-nav-toggle');if(menu)menu.addEventListener('click',()=>{const target=document.getElementById('workspace-navigation');target.classList.toggle('nav-open');menu.setAttribute('aria-expanded',target.classList.contains('nav-open'));});</script></body></html>";
-    }
-
-    /// <summary>
-    ///     Runs real shell composition for both supported hosting profiles.
-    /// </summary>
-    /// <param name="localEnabled">Whether fixture capabilities enable local deployment.</param>
-    internal sealed class PreviewCapabilities(bool localEnabled) : IDeploymentCapabilities
-    {
-        /// <summary>Whether fixture capabilities permit local deployment.</summary>
-        public bool LocalDeploymentsEnabled => localEnabled;
-
-        /// <summary>Whether fixture capabilities permit cloud deployment.</summary>
-        public bool CloudDeploymentsEnabled => true;
     }
 
     /// <summary>

@@ -58,7 +58,10 @@ services:
     ports: [ "127.0.0.1:${TELEMETRY_PORT:-9443}:443" ]
     volumes:
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
-      - ${TELEMETRY_SECRETS_DIR:?Set an absolute secrets directory}:/run/telemetry:ro
+      # Keep the private host directory and its environment files outside the container.
+      - ${TELEMETRY_SECRETS_DIR:?Set an absolute secrets directory}/tls.crt:/run/telemetry/tls.crt:ro
+      - ${TELEMETRY_SECRETS_DIR:?}/tls.key:/run/telemetry/tls.key:ro
+      - ${TELEMETRY_SECRETS_DIR:?}/htpasswd:/run/telemetry/htpasswd:ro
     networks: [ gateway ]
     restart: unless-stopped
 volumes:

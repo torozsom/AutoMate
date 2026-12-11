@@ -1,4 +1,3 @@
-using Application.Abstractions.Hosting;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
@@ -26,10 +25,6 @@ public partial class NavMenu : ComponentBase
     /// <summary>Reviewed operational logger for the component.</summary>
     [Inject]
     private ILogger<NavMenu> Logger { get; set; } = null!;
-
-    /// <summary>Server-enforced hosting-profile capability flags.</summary>
-    [Inject]
-    private IDeploymentCapabilities DeploymentCapabilities { get; set; } = null!;
 
     /// <summary>
     ///     Toggles the mobile navigation disclosure.

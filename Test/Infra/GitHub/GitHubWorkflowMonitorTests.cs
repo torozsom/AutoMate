@@ -178,28 +178,6 @@ public sealed class GitHubWorkflowMonitorTests
         public bool JobLogRequestedAfterCompletedRun { get; private set; }
 
         /// <summary>
-        ///     Supplies no matching deployment commit in the workflow-sequence fixture.
-        /// </summary>
-        /// <param name="accessToken">The provider access token; never include it in diagnostics; ignored by this fixture.</param>
-        /// <param name="repoOwner">The GitHub repository owner or organization; ignored by this fixture.</param>
-        /// <param name="repoName">The GitHub repository name; ignored by this fixture.</param>
-        /// <param name="branchName">
-        ///     The repository branch used for deployment assets or workflow selection; ignored by this
-        ///     fixture.
-        /// </param>
-        /// <param name="marker">
-        ///     The stable deployment marker used to find an existing generated commit; ignored by this
-        ///     fixture.
-        /// </param>
-        /// <param name="cancellationToken">Cancellation token for the fixture operation; ignored by this fixture.</param>
-        /// <returns>A task returning null for every fixture call.</returns>
-        public Task<string?> FindDeploymentCommitAsync(string accessToken, string repoOwner, string repoName,
-            string branchName, string marker, CancellationToken cancellationToken = default)
-        {
-            return Task.FromResult<string?>(null);
-        }
-
-        /// <summary>
         ///     Advances the synthetic workflow from in-progress to successful completion on successive
         ///     polls.
         /// </summary>
@@ -239,7 +217,7 @@ public sealed class GitHubWorkflowMonitorTests
         /// <param name="accessToken">The provider access token; never include it in diagnostics; ignored by this fixture.</param>
         /// <param name="repoOwner">The GitHub repository owner or organization; ignored by this fixture.</param>
         /// <param name="repoName">The GitHub repository name; ignored by this fixture.</param>
-        /// <param name="runId">Verified durable cloud or provider workflow-run identity; ignored by this fixture.</param>
+        /// <param name="runId">Provider workflow-run identity; ignored by this fixture.</param>
         /// <param name="cancellationToken">Cancellation token for the fixture operation; ignored by this fixture.</param>
         /// <returns>A task returning the configured synthetic collection or recorded fixture selection.</returns>
         public Task<IReadOnlyList<GitHubWorkflowJobDto>> GetWorkflowJobsAsync(string accessToken, string repoOwner,
@@ -299,7 +277,7 @@ public sealed class GitHubWorkflowMonitorTests
         /// <param name="accessToken">The provider access token; never include it in diagnostics; ignored by this fixture.</param>
         /// <param name="repoOwner">The GitHub repository owner or organization; ignored by this fixture.</param>
         /// <param name="repoName">The GitHub repository name; ignored by this fixture.</param>
-        /// <param name="runId">Verified durable cloud or provider workflow-run identity; ignored by this fixture.</param>
+        /// <param name="runId">Provider workflow-run identity; ignored by this fixture.</param>
         /// <param name="cancellationToken">Cancellation token for the fixture operation; ignored by this fixture.</param>
         /// <returns>A task returning an empty synthetic result collection.</returns>
         public Task<IReadOnlyList<GitHubWorkflowLogArchiveEntryDto>> DownloadWorkflowRunLogEntriesAsync(

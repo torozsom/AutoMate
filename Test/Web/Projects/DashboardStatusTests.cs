@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Reflection;
-using Application.Abstractions.Hosting;
 using Application.Abstractions.Scanning;
 using Application.Data.Apps;
 using Application.Orchestration.Jobs;
@@ -66,19 +65,17 @@ public sealed class DashboardStatusTests
     /// </summary>
     /// <param name="source">Local or remote project source under test.</param>
     /// <param name="status">Deployment state under test.</param>
-    /// <param name="localEnabled">Whether fixture capabilities enable local deployment.</param>
     /// <param name="owned">Whether the fixture resource belongs to the selected principal.</param>
     /// <param name="accepted">Expected admission or operation success.</param>
     /// <returns>A task completing when the scenario and its assertions finish.</returns>
     [Theory]
-    [InlineData(SourceType.Local, DeploymentStatus.Running, true, true, true)]
-    [InlineData(SourceType.Local, DeploymentStatus.Stopped, true, true, false)]
-    [InlineData(SourceType.Local, DeploymentStatus.Failed, true, true, false)]
-    [InlineData(SourceType.Remote, DeploymentStatus.Running, true, true, false)]
-    [InlineData(SourceType.Local, DeploymentStatus.Running, false, true, false)]
-    [InlineData(SourceType.Local, DeploymentStatus.Running, true, false, false)]
-    public async Task Inventory_stop_enforces_ownership_status_and_hosting(SourceType source,
-        DeploymentStatus status, bool localEnabled, bool owned, bool accepted)
+    [InlineData(SourceType.Local, DeploymentStatus.Running, true, true)]
+    [InlineData(SourceType.Local, DeploymentStatus.Stopped, true, false)]
+    [InlineData(SourceType.Local, DeploymentStatus.Failed, true, false)]
+    [InlineData(SourceType.Remote, DeploymentStatus.Running, true, false)]
+    [InlineData(SourceType.Local, DeploymentStatus.Running, false, false)]
+    public async Task Inventory_stop_enforces_ownership_and_status(SourceType source,
+        DeploymentStatus status, bool owned, bool accepted)
     {
         var owner = Guid.NewGuid();
         var id = Guid.NewGuid();
@@ -108,9 +105,7 @@ public sealed class DashboardStatusTests
 
             return Task.FromResult<Domain.Entities.Projects.Application?>(app);
         };
-        var capabilities = DispatchProxy.Create<IDeploymentCapabilities, OperationalLoggingTests.PortProxy>();
 
-        Assert.IsAssignableFrom<OperationalLoggingTests.PortProxy>(capabilities).Call = (_, _) => localEnabled;
         var queue = DispatchProxy.Create<IDeploymentJobQueue, OperationalLoggingTests.PortProxy>();
         StopLocalDeploymentJob? submitted = null;
 
@@ -133,7 +128,6 @@ public sealed class DashboardStatusTests
         typeof(Dashboard).GetField("_currentUserId", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(
             component, owner);
         Property("ServiceScopes", services.GetRequiredService<IServiceScopeFactory>());
-        Property("DeploymentCapabilities", capabilities);
         Property("DeploymentJobQueue", queue);
         Property("Logger", NullLogger<Dashboard>.Instance);
         await (Task)typeof(Dashboard).GetMethod("StopInventoryAsync", BindingFlags.Instance | BindingFlags.NonPublic)!
@@ -310,7 +304,6 @@ public sealed class DashboardStatusTests
         context.Services.AddScoped<ScopedApplicationOperations>().AddScoped<ConnectedCloudDeploymentAdmission>();
         context.Services.AddSingleton(DispatchProxy
             .Create<IProjectScannerService, OperationalLoggingTests.PortProxy>());
-        context.Services.AddSingleton<IDeploymentCapabilities>(new DeploymentCapabilities(true, true));
         context.Services.AddSingleton<IDeploymentStatusNotifier>(
             new DeploymentStatusNotifier(NullLogger<DeploymentStatusNotifier>.Instance));
         return context;

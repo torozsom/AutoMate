@@ -81,6 +81,11 @@ if ($Action -in @('start', 'restart'))
         {
             $upArguments += '--build'
         }
+        if ($Ide -and $stack -eq 'app')
+        {
+            # Explicitly target the dependency host even if Compose profiles are enabled externally.
+            $upArguments += 'telemetry'
+        }
         Invoke-StackCompose -Stack $stack -ComposeArguments $upArguments
     }
 }

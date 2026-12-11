@@ -63,7 +63,7 @@ public sealed class ConnectedCloudDeploymentAdmissionTests
 
         if (expected != CloudConnectionState.Ready)
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                preparation.StartAsync(new DeploymentConfigDto(), "owner", "repo", "app", null));
+                preparation.StartAsync(new DeploymentConfigDto(), "owner", "repo", "app"));
     }
 
     /// <summary>

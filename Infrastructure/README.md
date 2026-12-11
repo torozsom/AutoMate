@@ -11,19 +11,19 @@ project references Application and Domain; provider SDKs and runtime assets belo
 
 | Module                                               | Responsibility                                                           |
 |------------------------------------------------------|--------------------------------------------------------------------------|
-| [Ai](Ai/README.md)                                   | AI admission, evidence, durable processing and provider adapters.        |
-| [ApplicationServices](ApplicationServices/README.md) | EF-backed account/project services and deployment workflows.             |
-| [Azure](Azure/README.md)                             | ARM provisioning, identity and owned runtime/database collection.        |
-| [Data](Data/README.md)                               | EF context, mappings, protected conversions and failure-capture SQL.     |
-| [Diagnostics](Diagnostics/README.md)                 | Redacted ingestion, delivery, storage, archive and analytics.            |
-| [Docker](Docker/README.md)                           | Docker SDK/CLI operations, builds and local diagnostic sources.          |
-| [Email](Email/README.md)                             | SMTP email transport and configuration.                                  |
-| [GitHub](GitHub/README.md)                           | Repository/workflow API, installation credentials, secrets and webhooks. |
-| [Migrations](Migrations/README.md)                   | Ordered EF schema history grouped by responsibility.                     |
-| [Observability](Observability/README.md)             | Shared platform logging policy and console exception diagnostics.        |
-| [Properties](Properties/README.md)                   | Assembly-level internal test visibility.                                 |
-| [Scanner](Scanner/README.md)                         | Filesystem discovery, .NET metadata and environment extraction.          |
-| [Templating](Templating/README.md)                   | Manifest-driven deployment artifact rendering.                           |
+| [Ai](Ai/)                                   | AI admission, evidence, durable processing and provider adapters.        |
+| [ApplicationServices](ApplicationServices/) | EF-backed account/project services and deployment workflows.             |
+| [Azure](Azure/)                             | ARM provisioning, identity and owned runtime/database collection.        |
+| [Data](Data/)                               | EF context, mappings, protected conversions and failure-capture SQL.     |
+| [Diagnostics](Diagnostics/)                 | Redacted ingestion, delivery, storage, archive and analytics.            |
+| [Docker](Docker/)                           | Docker SDK/CLI operations, builds and local diagnostic sources.          |
+| [Email](Email/)                             | SMTP email transport and configuration.                                  |
+| [GitHub](GitHub/)                           | GitHub repository/workflow API and repository secrets. |
+| [Migrations](Migrations/)                   | Ordered EF schema history grouped by responsibility.                     |
+| [Observability](Observability/)             | Shared platform logging policy and console exception diagnostics.        |
+| [Properties](Properties/)                   | Assembly-level internal test visibility.                                 |
+| [Scanner](Scanner/)                         | Filesystem discovery, .NET metadata and environment extraction.          |
+| [Templating](Templating/)                   | Manifest-driven deployment artifact rendering.                           |
 
 ## Usage and integration
 
@@ -64,4 +64,4 @@ documentation-warning suppression.
 - [Solution map](../navigation.md)
 
 Shared safe OTel SDK integration resides in Observability/OpenTelemetry and is consumed by both hosts. Infrastructure
-owns the SDK dependency; Application retains SDK-independent operation sources/meters. See the submodule README.
+owns the SDK dependency; Application retains SDK-independent operation sources/meters. See the [shared SDK integration](Observability/OpenTelemetry/).

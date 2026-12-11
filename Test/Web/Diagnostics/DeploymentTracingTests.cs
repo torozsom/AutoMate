@@ -21,23 +21,8 @@ public sealed class DeploymentTracingTests
     ///     labels.
     /// </summary>
     [Fact]
-    public void Cloud_and_storage_instrument_schema_remains_stable()
+    public void Storage_instrument_schema_remains_stable()
     {
-        (System.Diagnostics.Metrics.ObservableGauge<long> Instrument, string Name, string? Unit)[] gauges =
-        [
-            (AutoMateTelemetry.CloudQueued, "automate.cloud.queue.depth", null),
-            (AutoMateTelemetry.CloudActive, "automate.cloud.launches.active", null),
-            (AutoMateTelemetry.CloudWebhookBacklog, "automate.cloud.webhook.backlog", null),
-            (AutoMateTelemetry.CloudReconciliationBacklog, "automate.cloud.reconciliation.backlog", null),
-            (AutoMateTelemetry.CloudOldestQueueAge, "automate.cloud.queue.oldest_age", "ms")
-        ];
-        foreach (var gauge in gauges)
-        {
-            Assert.Equal(gauge.Name, gauge.Instrument.Name);
-            Assert.Equal(gauge.Unit, gauge.Instrument.Unit);
-            Assert.True(gauge.Instrument.IsObservable);
-        }
-
         Assert.Equal("telemetry.ingested.bytes", TelemetryStorageMetrics.IngestedBytes.Name);
         Assert.False(TelemetryStorageMetrics.IngestedBytes.IsObservable);
     }

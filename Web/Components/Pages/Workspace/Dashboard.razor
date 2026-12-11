@@ -14,10 +14,8 @@
             <div class="page-eyebrow">Workspace</div>
             <h1>Projects</h1>
             <p class="page-description">Your source projects, deployment state and next actions.</p></div>
-        <div class="console-row-actions">@if (DeploymentCapabilities.LocalDeploymentsEnabled)
-            {
-                <a href="@ApplicationRoutes.LocalRepositories" class="btn btn-outline-secondary">Local sources</a>
-            }
+        <div class="console-row-actions">
+            <a href="@ApplicationRoutes.LocalRepositories" class="btn btn-outline-secondary">Local sources</a>
             <a href="@ApplicationRoutes.GitHubRepositories" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Import
                 repository</a></div>
     </header>
@@ -97,7 +95,6 @@
                 else if (_inventory is { Total: > 0 } inventoryPage)
                 {
                     <ProjectInventoryTable Inventory="inventoryPage" AzureConnected="_isAzureConnected"
-                                           LocalEnabled="DeploymentCapabilities.LocalDeploymentsEnabled"
                                            IsDeploying="IsDeploying" IsStopping="IsStopping"
                                            OnDeploy="DeployInventoryAsync" OnStop="StopInventoryAsync"
                                            OnRemove="ConfirmRemoval"/>

@@ -19,4 +19,14 @@ public sealed class ScopedApplicationOperations(IServiceScopeFactory scopeFactor
         await using var scope = scopeFactory.CreateAsyncScope();
         return await operation(scope.ServiceProvider.GetRequiredService<TService>());
     }
+
+    /// <summary>Runs a scoped operation to completion and then disposes its dependencies.</summary>
+    /// <typeparam name="TService">The application contract required by the operation.</typeparam>
+    /// <param name="operation">Uses the scoped service without retaining it beyond completion.</param>
+    public async Task RunAsync<TService>(Func<TService, Task> operation)
+        where TService : notnull
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        await operation(scope.ServiceProvider.GetRequiredService<TService>());
+    }
 }

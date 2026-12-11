@@ -1,6 +1,6 @@
 # Telemetry host
 
-Private ASP.NET Core host for durable deployment diagnostics in SelfHosted and SaaS installations. It owns the
+Private ASP.NET Core host for durable deployment diagnostics in self-hosted installations. It owns the
 single-writer spool/archive volume, delivers redacted observations to Loki/Mimir and maintains daily metric summaries.
 Web replicas call this process over authenticated HTTP and do not mount its telemetry volume.
 
@@ -29,15 +29,15 @@ are available through that dependency; provider and persistence implementation s
 
 | Concern                     | Implementation and consumers                                                                                                                                                                                                                      |
 |-----------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Event and history contracts | [Application diagnostics](../Application/Abstractions/Diagnostics/README.md) defines the HTTP payloads, archive and metric ports.                                                                                                                 |
+| Event and history contracts | [Application diagnostics](../Application/Abstractions/Diagnostics/) defines the HTTP payloads, archive and metric ports.                                                                                                                 |
 | Web-to-host transport       | [TelemetryGatewayClient](../Infrastructure/Diagnostics/Delivery/TelemetryGatewayClient.cs) sends observations; [TelemetryGatewayCompatibility](../Infrastructure/Diagnostics/Delivery/TelemetryGatewayCompatibility.cs) verifies archive support. |
 | Durable ingestion           | [DiskTelemetrySpool](../Infrastructure/Diagnostics/Storage/DiskTelemetrySpool.cs), also declaring `DiskSpoolOptions`, owns bounded admission, receipts and replay.                                                                                |
-| Permanent history           | [Archive module](../Infrastructure/Diagnostics/Archive/README.md) supplies `DiskDeploymentArchive`, metric batch reads, backfill and cleanup workers.                                                                                             |
-| Backend delivery            | [Delivery module](../Infrastructure/Diagnostics/Delivery/README.md) supplies `DiskTelemetryDeliveryWorker` and HTTP transport; [Storage](../Infrastructure/Diagnostics/Storage/README.md) supplies Loki/Mimir adapters.                           |
-| Ownership and configuration | [Policy module](../Infrastructure/Diagnostics/Policy/README.md) supplies bounded database-backed ownership caches and storage options.                                                                                                            |
-| Daily summaries             | [Metrics module](../Infrastructure/Diagnostics/Metrics/README.md) supplies `TelemetryDailyAggregationWorker`.                                                                                                                                     |
+| Permanent history           | [Archive module](../Infrastructure/Diagnostics/Archive/) supplies `DiskDeploymentArchive`, metric batch reads, backfill and cleanup workers.                                                                                             |
+| Backend delivery            | [Delivery module](../Infrastructure/Diagnostics/Delivery/) supplies `DiskTelemetryDeliveryWorker` and HTTP transport; [Storage](../Infrastructure/Diagnostics/Storage/) supplies Loki/Mimir adapters.                           |
+| Ownership and configuration | [Policy module](../Infrastructure/Diagnostics/Policy/) supplies bounded database-backed ownership caches and storage options.                                                                                                            |
+| Daily summaries             | [Metrics module](../Infrastructure/Diagnostics/Metrics/) supplies `TelemetryDailyAggregationWorker`.                                                                                                                                     |
 | Metadata persistence        | [AutoMateDbContext](../Infrastructure/Data/AutoMateDbContext.cs) reads ownership/cleanup metadata and writes daily summaries.                                                                                                                     |
-| Platform logs               | [Observability](../Infrastructure/Observability/README.md) supplies `AddSafePlatformLogging` before the host is built.                                                                                                                            |
+| Platform logs               | [Observability](../Infrastructure/Observability/) supplies `AddSafePlatformLogging` before the host is built.                                                                                                                            |
 
 ## Private HTTP interface
 
@@ -61,14 +61,14 @@ Ownership comes from database relationships, never an incoming tenant header.
 | `POST /archive/import-metrics`                 | Checks ownership and imports at most 3,000 points per request.                                                                                                                                                                                                                            |
 | `POST /archive/delete`                         | Deletes project history only after the application project is absent and an owner-matching durable cleanup request exists.                                                                                                                                                                |
 
-Request/response types are linked from the [delivery](../Application/Abstractions/Diagnostics/Delivery/README.md),
-[history](../Application/Abstractions/Diagnostics/History/README.md) and
-[metrics](../Application/Abstractions/Diagnostics/Metrics/README.md) contract inventories. Exact validation and status
+Request/response types are linked from the [delivery](../Application/Abstractions/Diagnostics/Delivery/),
+[history](../Application/Abstractions/Diagnostics/History/) and
+[metrics](../Application/Abstractions/Diagnostics/Metrics/) contract inventories. Exact validation and status
 handling live in [TelemetryApplication.cs](TelemetryApplication.cs) and the delegated archive implementations.
 
 ## Configuration and startup
 
-Apply the application's [EF migrations](../Infrastructure/Migrations/README.md) through the Web deployment before
+Apply the application's [EF migrations](../Infrastructure/Migrations/) through the Web deployment before
 starting this host. Telemetry configures PostgreSQL access but **does not apply migrations**.
 
 | Setting                                                                                | Requirement                                                                                                                                                 |
@@ -95,8 +95,8 @@ docker build -f Telemetry/Dockerfile -t automate-telemetry .
 ```
 
 The [application Compose definition](../deploy/app/compose.yaml) wires the private networks, non-root volume permissions
-and persistent volume. Consult [deployment guidance](../deploy/README.md) and the
-[telemetry stack guide](../deploy/telemetry/README.md) before running it.
+and persistent volume. Consult [deployment guidance](../README.md#start-the-local-stack) and the
+[telemetry stack guide](../deploy/telemetry/) before running it.
 
 ## Persistence, lifecycle and operational limits
 
@@ -153,9 +153,9 @@ dotnet test Test/Test.csproj --filter FullyQualifiedName~Test.Web.Hosting.Teleme
 ## Related documentation
 
 - [Solution navigation](../navigation.md) and [Web host](../Web/README.md)
-- [Infrastructure diagnostics](../Infrastructure/Diagnostics/README.md)
-  and [test map](../Test/Infra/Diagnostics/README.md)
-- [SaaS telemetry rollout](../docs/saas-telemetry.md)
+- [Infrastructure diagnostics](../Infrastructure/Diagnostics/)
+  and [test map](../Test/Infra/Diagnostics/)
+- [Local telemetry setup](../deploy/telemetry/)
 - [Assessment filtering](../docs/status-aware-assessments.md) and [metric exploration](../docs/metric-exploration.md)
 
 Handwritten types/members use multiline XML documentation; top-level startup statements and anonymous route handlers
@@ -171,4 +171,4 @@ probe means absent capacity, not zero. The authenticated /status contract retain
 Archive write latency, quota rejection, delivery attempt outcome and query visibility are recorded in the private host.
 Existing storage histogram names remain compatible. Do not infer its backlog from a Web-process legacy drain metric.
 See [platform operation](../docs/platform-observability.md)
-and [shared SDK policy](../Infrastructure/Observability/OpenTelemetry/README.md).
+and [shared SDK policy](../Infrastructure/Observability/OpenTelemetry/).

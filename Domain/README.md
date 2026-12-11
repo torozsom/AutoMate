@@ -9,10 +9,10 @@ references.
 | File or module                 | Responsibility                            |
 |--------------------------------|-------------------------------------------|
 | [Domain.csproj](Domain.csproj) | Framework and compiler settings.          |
-| [Defaults](Defaults/README.md) | Deployment request and artifact defaults. |
-| [DTO](DTO/README.md)           | Shared workflow inputs and projections.   |
-| [Entities](Entities/README.md) | Persisted business and execution state.   |
-| [Enums](Enums/README.md)       | Classifications and lifecycle values.     |
+| [Defaults](Defaults/) | Deployment request and artifact defaults. |
+| [DTO](DTO/)           | Shared workflow inputs and projections.   |
+| [Entities](Entities/) | Persisted business and execution state.   |
+| [Enums](Enums/)       | Classifications and lifecycle values.     |
 
 ## Usage and integration
 
@@ -28,7 +28,7 @@ use BCL serialization metadata, such as GitHub JSON property names.
 
 Models are mostly data containers. Constructing one does not enforce authorization, validation, redaction, encryption or
 lifecycle transitions; those guarantees belong to the linked
-consumers. [Infrastructure Data](../Infrastructure/Data/README.md) owns persistence mappings and audit handling.
+consumers. [Infrastructure Data](../Infrastructure/Data/) owns persistence mappings and audit handling.
 
 Preserve public namespaces, serialized shapes, default values and persisted enum representations. Keep folder
 inventories and consumer links current. Use concise XML documentation for declarations, including parameters,

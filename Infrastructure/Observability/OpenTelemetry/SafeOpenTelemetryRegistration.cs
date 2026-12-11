@@ -67,11 +67,7 @@ public static class SafeOpenTelemetryRegistration
 
         builder.Services.AddOpenTelemetry().ConfigureResource(resource => resource.Clear().AddDetector(sp =>
                 new SafeResourceDetector(sp.GetRequiredService<IDiagnosticRedactor>(), settings.ServiceName,
-                    settings.Environment ?? builder.Environment.EnvironmentName, version,
-                    string.Equals(builder.Configuration["HostingProfile:Mode"], "SaaS",
-                        StringComparison.OrdinalIgnoreCase)
-                        ? "SaaS"
-                        : "SelfHosted")))
+                     settings.Environment ?? builder.Environment.EnvironmentName, version)))
             .WithTracing(tracing =>
             {
                 tracing.AddProcessor(sp => new SafeTraceProcessor(sp.GetRequiredService<PlatformTelemetryPolicy>()));

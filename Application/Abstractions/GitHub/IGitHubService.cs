@@ -43,23 +43,6 @@ public interface IGitHubService
         string commitMessage = "Add AutoMate Azure deployment workflow", CancellationToken cancellationToken = default);
 
     /// <summary>
-    ///     Finds a recent commit containing a durable deployment marker after an uncertain push
-    ///     result.
-    /// </summary>
-    /// <param name="accessToken">The provider access token; never include it in diagnostics.</param>
-    /// <param name="repoOwner">The GitHub repository owner or organization.</param>
-    /// <param name="repoName">The GitHub repository name.</param>
-    /// <param name="branchName">The repository branch used for deployment assets or workflow selection.</param>
-    /// <param name="marker">The stable deployment marker used to find an existing generated commit.</param>
-    /// <param name="cancellationToken">Cancels the operation when supported by the underlying work.</param>
-    /// <returns>
-    ///     A task returning the matching deployment commit SHA, or null when no marked commit
-    ///     exists.
-    /// </returns>
-    Task<string?> FindDeploymentCommitAsync(string accessToken, string repoOwner, string repoName,
-        string branchName, string marker, CancellationToken cancellationToken = default);
-
-    /// <summary>
     ///     Creates or updates GitHub Actions repository secrets used by the generated cloud
     ///     workflow.
     /// </summary>

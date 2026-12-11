@@ -208,20 +208,6 @@ public sealed class WorkspaceQuery(
                     d.Status.ToString(), d.Id))
             .ToListAsync(token);
 
-        var queued = await db.CloudDeploymentRuns
-            .AsNoTracking()
-            .Where(r => r.UserId == owner
-                        && r.Phase == CloudRunPhase.Queued
-                        && r.DeploymentId == null
-                        && db.Applications.Any(a => a.Id == r.ProjectId && a.UserId == owner))
-            .OrderBy(r => r.CreatedAt)
-            .Take(10)
-            .Select(r => new WorkspaceAttention(r.ProjectId, db.Applications
-                .Where(a => a.Id == r.ProjectId)
-                .Select(a => a.Name)
-                .First(), "Queued", null))
-            .ToListAsync(token);
-
         List<WorkspaceResource> resources = [];
         string? notice = null;
         MetricExplorationResult? observations = null;
@@ -332,7 +318,7 @@ public sealed class WorkspaceQuery(
             counts
                 .Where(c => c.Outcome == DeploymentOutcome.Unknown)
                 .Sum(c => c.Count), duration, buckets, resources,
-            recent, [.. attention, .. queued], notice, observations);
+            recent, attention, notice, observations);
     }
 
     /// <summary>

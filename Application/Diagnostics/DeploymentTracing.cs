@@ -44,7 +44,6 @@ public enum DeploymentOperation
     GitHubPoll,
 
     /// <summary>GitHub workflow state observation.</summary>
-    GitHubObserve,
 
     /// <summary>One Azure runtime poll.</summary>
     AzurePoll,
@@ -120,7 +119,6 @@ public static class DeploymentTracing
             DeploymentOperation.DockerEvents => "docker.daemon.events",
             DeploymentOperation.DockerLogs => "docker.container.logs",
             DeploymentOperation.GitHubPoll => "github.workflow.query",
-            DeploymentOperation.GitHubObserve => "github.workflow.observe",
             DeploymentOperation.AzurePoll => "azure.runtime.poll",
             DeploymentOperation.AzureLogs => "azure.logs.query",
             DeploymentOperation.AzureMetrics => "azure.metrics.query",
@@ -136,7 +134,7 @@ public static class DeploymentTracing
             DeploymentOperation.DockerCompose or DeploymentOperation.DockerBuild => "DockerCompose",
             DeploymentOperation.DockerEvents => "DockerDaemon",
             DeploymentOperation.DockerLogs or DeploymentOperation.DockerMetrics => "DockerContainer",
-            DeploymentOperation.GitHubPoll or DeploymentOperation.GitHubObserve or DeploymentOperation.GitHubJobs
+            DeploymentOperation.GitHubPoll or DeploymentOperation.GitHubJobs
                 or DeploymentOperation.GitHubLogs => "GitHubActions",
             DeploymentOperation.AzurePoll or DeploymentOperation.AzureLogs or DeploymentOperation.AzureMetrics =>
                 "AzureContainerApps",
@@ -260,7 +258,7 @@ public static class DeploymentTracing
                     "AzureContainerApps",
                 DeploymentOperation.DockerLogs or DeploymentOperation.DockerMetrics or DeploymentOperation.DockerEvents
                     => "DockerContainer",
-                DeploymentOperation.GitHubPoll or DeploymentOperation.GitHubObserve or DeploymentOperation.GitHubJobs
+                DeploymentOperation.GitHubPoll or DeploymentOperation.GitHubJobs
                     or DeploymentOperation.GitHubLogs => "GitHub",
                 _ => "AutoMate"
             };

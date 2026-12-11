@@ -119,18 +119,16 @@ public sealed class CloudDeploymentPreparation
     /// <param name="repositoryOwner">The parsed repository owner.</param>
     /// <param name="repositoryName">The parsed repository name.</param>
     /// <param name="projectName">The existing template project name.</param>
-    /// <param name="idempotencyKey">The page-owned SaaS key, or null for SelfHosted.</param>
-    /// <returns>The SaaS receipt, or null after SelfHosted admission; failures propagate unchanged.</returns>
     /// <exception cref="InvalidOperationException">The connection preparation is not ready.</exception>
-    public Task<CloudDeploymentReceipt?> StartAsync(DeploymentConfigDto config, string repositoryOwner,
-        string repositoryName, string projectName, string? idempotencyKey)
+    public Task StartAsync(DeploymentConfigDto config, string repositoryOwner,
+        string repositoryName, string projectName)
     {
         if (State != CloudConnectionState.Ready)
             throw new InvalidOperationException("Cloud connections must be ready before admission.");
 
-        return _operations!.RunAsync<CloudDeploymentAdmission, CloudDeploymentReceipt?>(admission =>
+        return _operations!.RunAsync<CloudDeploymentAdmission>(admission =>
             admission.StartAsync(
                 new CloudDeploymentAdmissionRequest(_owner, config, repositoryOwner, repositoryName, projectName,
-                    _githubToken!, _azure!, idempotencyKey)));
+                    _githubToken!, _azure!)));
     }
 }

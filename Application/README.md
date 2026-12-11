@@ -12,12 +12,12 @@ hosted workers, logging, options and dependency injection.
 
 | Module                                   | Responsibility                                                                       |
 |------------------------------------------|--------------------------------------------------------------------------------------|
-| [Abstractions](Abstractions/README.md)   | Outbound ports and shared adapter contracts.                                         |
-| [Ai](Ai/README.md)                       | Provider-independent assessment selection, execution policies and result validation. |
-| [Auth](Auth/README.md)                   | Account registration, login, verification and provider-linking contract.             |
-| [Data](Data/README.md)                   | Owner-scoped project, deployment, workspace and user contracts.                      |
-| [Diagnostics](Diagnostics/README.md)     | Application activity sources, meters, audit events and diagnostic options.           |
-| [Orchestration](Orchestration/README.md) | Deployment admission, in-memory scheduling and status notification.                  |
+| [Abstractions](Abstractions/)   | Outbound ports and shared adapter contracts.                                         |
+| [Ai](Ai/)                       | Provider-independent assessment selection, execution policies and result validation. |
+| [Auth](Auth/)                   | Account registration, login, verification and provider-linking contract.             |
+| [Data](Data/)                   | Owner-scoped project, deployment, workspace and user contracts.                      |
+| [Diagnostics](Diagnostics/)     | Application activity sources, meters, audit events and diagnostic options.           |
+| [Orchestration](Orchestration/) | Deployment admission, in-memory scheduling and status notification.                  |
 
 ## Usage and integration
 
@@ -32,7 +32,7 @@ Existing consumers are linked from each leaf guide.
 ## Contracts and lifecycle
 
 Application contains no EF Core or provider SDK dependency. Its concrete policies, scheduler and notifier are distinct
-from interfaces implemented elsewhere. In-memory deployment jobs are lost on process exit; durable SaaS runs and AI
+from interfaces implemented elsewhere. In-memory deployment jobs are lost on process exit. AI
 execution use separate persistence-backed ports.
 
 Keep public namespaces, optional/default interface behavior, configuration keys and serialized contracts compatible.

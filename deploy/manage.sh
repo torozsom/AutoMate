@@ -63,11 +63,13 @@ if [[ "$action" == start || "$action" == restart ]]; then
     # Avoid running Docker Web workers alongside the IDE Web process.
     if [[ "$ide" == true ]]; then run_compose app stop automate; fi
     for stack in "${startup_order[@]}"; do
-        if [[ "$build" == true && "$stack" == app ]]; then
-            run_compose "$stack" up -d --build
-        else
-            run_compose "$stack" up -d
+        up_arguments=(up -d)
+        if [[ "$stack" == app ]]; then
+            if [[ "$build" == true ]]; then up_arguments+=(--build); fi
+            # Explicitly target the dependency host even if Compose profiles are enabled externally.
+            if [[ "$ide" == true ]]; then up_arguments+=(telemetry); fi
         fi
+        run_compose "$stack" "${up_arguments[@]}"
     done
 elif [[ "$action" == status || "$action" == pull ]]; then
     for stack in "${startup_order[@]}"; do

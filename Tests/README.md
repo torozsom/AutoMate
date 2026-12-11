@@ -1,20 +1,20 @@
 # Tests
 
 Unit tests for isolated application policies, adapter helpers and presentation state, using .NET 11 / C# 15,
-xUnit and built-in assertions. The project contains 78 test methods and 162 discovered cases, including independently
+xUnit and built-in assertions. The project contains 78 test methods and 161 discovered cases, including independently
 reported theory rows.
 The original Docker, Templating and Scanning modules retain ten test files each.
 
 | Module                                   | Cases | Coverage                                                                          |
 |------------------------------------------|-------|-----------------------------------------------------------------------------------|
-| [Docker](Docker/README.md)               | 37    | Compose parsing, process construction, stats and incremental log decoding.        |
-| [Templating](Templating/README.md)       | 41    | Resource/database naming, secret identities and path containment.                 |
-| [Scanning](Scanning/README.md)           | 25    | Environment parsing, JSON flattening and Git-directory names.                     |
-| [Ai](Ai/README.md)                       | 15    | Retry bounds and regional egress approval rules.                                  |
-| [GitHub](GitHub/README.md)               | 3     | Terminal-safe log normalization, truncation and bounded continuation.             |
-| [Diagnostics](Diagnostics/README.md)     | 27    | Standalone text masking, idempotence and safe size bounds.                        |
-| [Orchestration](Orchestration/README.md) | 7     | Cloud configuration validation and profile-specific admission through fake ports. |
-| [Presentation](Presentation/README.md)   | 7     | Resource formatting, weighted aggregates, chart scales and replay state.          |
+| [Docker](Docker/)               | 37    | Compose parsing, process construction, stats and incremental log decoding.        |
+| [Templating](Templating/)       | 41    | Resource/database naming, secret identities and path containment.                 |
+| [Scanning](Scanning/)           | 25    | Environment parsing, JSON flattening and Git-directory names.                     |
+| [Ai](Ai/)                       | 15    | Retry bounds and regional egress approval rules.                                  |
+| [GitHub](GitHub/)               | 3     | Terminal-safe log normalization, truncation and bounded continuation.             |
+| [Diagnostics](Diagnostics/)     | 27    | Standalone text masking, idempotence and safe size bounds.                        |
+| [Orchestration](Orchestration/) | 6     | Cloud configuration validation and queue admission through fake ports. |
+| [Presentation](Presentation/)   | 7     | Resource formatting, weighted aggregates, chart scales and replay state.          |
 
 ## Boundaries and conventions
 

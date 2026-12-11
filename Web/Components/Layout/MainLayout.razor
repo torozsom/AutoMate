@@ -20,39 +20,32 @@
                     <AuthorizeView Context="_">
                         <Authorized>
                             <div class="top-row-status" role="status">
-                                @if (DeploymentCapabilities.LocalDeploymentsEnabled)
+                                @switch (_isDockerRunning)
                                 {
-                                    @switch (_isDockerRunning)
-                                    {
-                                        case null:
-                                            <div class="docker-status-pill docker-status-checking"
-                                                 title="Checking Docker status...">
-                                                <span class="spinner-border spinner-border-sm me-2"
-                                                      role="status"></span>
-                                                <span>Connecting to Docker...</span>
-                                            </div>
-                                            break;
-                                        case true:
-                                            <div class="docker-status-pill docker-status-online"
-                                                 title="Docker Engine Online">
-                                                <div class="blob green" aria-hidden="true"></div>
-                                                <i class="bi bi-docker me-1" aria-hidden="true"></i>
-                                                <span>Docker Engine Online</span>
-                                            </div>
-                                            break;
-                                        case false:
-                                            <div class="docker-status-pill docker-status-offline"
-                                                 title="Docker Engine Offline">
-                                                <div class="blob red" aria-hidden="true"></div>
-                                                <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>
-                                                <span>Docker Engine Offline</span>
-                                            </div>
-                                            break;
-                                    }
-                                }
-                                else
-                                {
-                                    <span class="console-meta">Azure deployment workspace</span>
+                                    case null:
+                                        <div class="docker-status-pill docker-status-checking"
+                                             title="Checking Docker status...">
+                                            <span class="spinner-border spinner-border-sm me-2"
+                                                  role="status"></span>
+                                            <span>Connecting to Docker...</span>
+                                        </div>
+                                        break;
+                                    case true:
+                                        <div class="docker-status-pill docker-status-online"
+                                             title="Docker Engine Online">
+                                            <div class="blob green" aria-hidden="true"></div>
+                                            <i class="bi bi-docker me-1" aria-hidden="true"></i>
+                                            <span>Docker Engine Online</span>
+                                        </div>
+                                        break;
+                                    case false:
+                                        <div class="docker-status-pill docker-status-offline"
+                                             title="Docker Engine Offline">
+                                            <div class="blob red" aria-hidden="true"></div>
+                                            <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>
+                                            <span>Docker Engine Offline</span>
+                                        </div>
+                                        break;
                                 }
                             </div>
 

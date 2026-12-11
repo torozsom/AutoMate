@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Sockets;
 using Application.Abstractions.Diagnostics.Events;
 using Application.Abstractions.Docker;
-using Application.Abstractions.Hosting;
 using Application.Abstractions.Scanning;
 using Application.Abstractions.Templating;
 using Application.Diagnostics;
@@ -39,7 +38,6 @@ namespace Infrastructure.ApplicationServices.Orchestration.Local;
 /// </param>
 /// <param name="templateService">Provides the templating service boundary used by this operation.</param>
 /// <param name="dockerService">Provides the docker service boundary used by this operation.</param>
-/// <param name="capabilities">Hosting-profile capability flags used to gate provider operations.</param>
 /// <param name="diagnostics">Accepts normalized observations for redaction and durable delivery.</param>
 /// <param name="logger">
 ///     Receives reviewed operational events without diagnostic payloads or credentials.
@@ -54,16 +52,12 @@ public sealed class LocalDeploymentOrchestrator(
     IProjectScannerService projectScanner,
     ITemplatingService templateService,
     IDockerService dockerService,
-    IDeploymentCapabilities capabilities,
     IDeploymentDiagnosticPublisher diagnostics,
     ILogger<LocalDeploymentOrchestrator> logger,
     IDeploymentStatusNotifier statusNotifier,
     ILocalDeploymentDiagnostics localDiagnostics)
     : ILocalDeploymentOrchestrator
 {
-    /// <summary>Retained policy dependency, evaluated at each operation boundary.</summary>
-    private readonly IDeploymentCapabilities _capabilities = capabilities;
-
     /// <summary>Handles deployment status persistence and UI notifications.</summary>
     private readonly DeploymentStatusUpdater _statusUpdater =
         new(dbContext, statusNotifier, logger, nameof(LocalDeploymentOrchestrator));
@@ -90,7 +84,6 @@ public sealed class LocalDeploymentOrchestrator(
     public async Task<Deployment> DeployLocalProjectAsync(DeploymentConfigDto config,
         CancellationToken cancellationToken = default)
     {
-        EnsureLocalDeploymentEnabled();
         ArgumentNullException.ThrowIfNull(config);
 
         using var projectScope = OperationalLog.BeginCorrelation(logger, projectId: config.ProjectId);
@@ -186,7 +179,6 @@ public sealed class LocalDeploymentOrchestrator(
     public async Task StopDeploymentAsync(Guid projectId, string projectName, string csProjectPath,
         CancellationToken cancellationToken = default)
     {
-        EnsureLocalDeploymentEnabled();
         logger.LogInformation("[LocalDeploymentOrchestrator] Stopping deployment for Project ID {Id}...", projectId);
 
         var solutionRoot = await systemScanner.FindSolutionRootAsync(csProjectPath, cancellationToken);
@@ -270,19 +262,6 @@ public sealed class LocalDeploymentOrchestrator(
             logger.LogError("[LocalDeploymentOrchestrator] Failed to stop deployment for Project ID {Id}.", projectId);
             throw new InvalidOperationException("Docker Compose could not stop the deployment.");
         }
-    }
-
-    /// <summary>
-    ///     Rejects local deployment work when the selected hosting profile disables Docker
-    ///     operations.
-    /// </summary>
-    /// <exception cref="InvalidOperationException">
-    ///     Local Docker deployments are disabled for this AutoMate instance.
-    /// </exception>
-    private void EnsureLocalDeploymentEnabled()
-    {
-        if (!_capabilities.LocalDeploymentsEnabled)
-            throw new InvalidOperationException("Local Docker deployments are disabled for this AutoMate instance.");
     }
 
     /// <summary>

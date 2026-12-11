@@ -2,20 +2,17 @@ using Application.Abstractions.Azure;
 using Application.Abstractions.Diagnostics.Events;
 using Application.Abstractions.Diagnostics.Redaction;
 using Application.Abstractions.GitHub;
-using Application.Abstractions.Hosting;
 using Application.Abstractions.Templating;
 using Application.Diagnostics;
 using Application.Orchestration.Cloud;
 using Application.Orchestration.Status;
 using Domain.DTO.Azure;
 using Domain.DTO.Deployment;
-using Domain.Entities.Cloud;
 using Domain.Entities.Deployments;
 using Domain.Enums.Deployments;
 using Infrastructure.ApplicationServices.Orchestration.Lifecycle;
 using Infrastructure.Azure.Identity;
 using Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -26,18 +23,16 @@ namespace Infrastructure.ApplicationServices.Orchestration.CloudPreparation;
 ///     committing them to GitHub.
 /// </summary>
 /// <param name="dbContext">
-///     Application metadata context used for ownership, leases and persisted state.
+///     Application metadata context used to persist deployment state.
 /// </param>
 /// <param name="templateService">Provides the templating service boundary used by this operation.</param>
 /// <param name="gitHubService">Provides the git hub service boundary used by this operation.</param>
-/// <param name="githubApp">Provides the git hub app credentials boundary used by this operation.</param>
 /// <param name="azureDeploymentOrchestrator">
 ///     Provides the azure deployment orchestrator boundary used by this operation.
 /// </param>
 /// <param name="azureContainerAppRuntimeStreamer">
 ///     Provides the azure container app runtime streamer boundary used by this operation.
 /// </param>
-/// <param name="capabilities">Hosting-profile capability flags used to gate provider operations.</param>
 /// <param name="diagnostics">Accepts normalized observations for redaction and durable delivery.</param>
 /// <param name="redactor">Applies shared credential and unsafe-text masking.</param>
 /// <param name="workflowMonitoringOptions">
@@ -57,10 +52,8 @@ public sealed class CloudDeploymentOrchestrator(
     AutoMateDbContext dbContext,
     ITemplatingService templateService,
     IGitHubService gitHubService,
-    IGitHubAppCredentials githubApp,
     IAzureDeploymentOrchestrator azureDeploymentOrchestrator,
     IAzureContainerAppRuntimeStreamer azureContainerAppRuntimeStreamer,
-    IDeploymentCapabilities capabilities,
     IDeploymentDiagnosticPublisher diagnostics,
     IDiagnosticRedactor redactor,
     IOptions<GitHubWorkflowMonitoringOptions> workflowMonitoringOptions,
@@ -70,9 +63,6 @@ public sealed class CloudDeploymentOrchestrator(
     AzureArmCredentialsProvider azureCredentials)
     : ICloudDeploymentOrchestrator
 {
-    /// <summary>Retained policy dependency, evaluated at each operation boundary.</summary>
-    private readonly IDeploymentCapabilities _capabilities = capabilities;
-
     /// <summary>Resolves or creates the C# project associated with cloud deployments.</summary>
     private readonly CloudCsProjectResolver _csProjectResolver = new(dbContext);
 
@@ -91,15 +81,9 @@ public sealed class CloudDeploymentOrchestrator(
     /// <param name="request">The cloud deployment request.</param>
     /// <param name="cancellationToken">Propagates notification that operations should be canceled.</param>
     /// <returns>A task returning the created deployment record.</returns>
-    /// <exception cref="InvalidOperationException">
-    ///     Cloud deployments are disabled for this AutoMate instance.
-    /// </exception>
     public async Task<Deployment> DeployCloudProjectAsync(CloudDeploymentRequestDto request,
         CancellationToken cancellationToken = default)
     {
-        if (!_capabilities.CloudDeploymentsEnabled)
-            throw new InvalidOperationException("Cloud deployments are disabled for this AutoMate instance.");
-
         CloudDeploymentRequestValidator.Validate(request);
 
         var config = request.Config;
@@ -112,33 +96,13 @@ public sealed class CloudDeploymentOrchestrator(
         var csProject = await _csProjectResolver.GetOrCreateAsync(request, cancellationToken);
         config.CsProjectId = csProject.Id;
 
-        CloudDeploymentRun? saasRun = null;
-        if (request.SaasRunId is { } runId)
-            saasRun = await dbContext.CloudDeploymentRuns
-                .SingleAsync(item => item.Id == runId, cancellationToken);
+        var deployment = new Deployment { CsProjectId = csProject.Id, Status = DeploymentStatus.Starting };
+        await DeploymentSnapshotCapture.CaptureAsync(dbContext, deployment, config,
+            $"https://github.com/{request.RepositoryOwner}/{request.RepositoryName}", request.BranchName,
+            cancellationToken);
 
-        var deployment = saasRun?.DeploymentId is { } existingDeploymentId
-            ? await dbContext.Deployments
-                .SingleAsync(item => item.Id == existingDeploymentId, cancellationToken)
-            : new Deployment { CsProjectId = csProject.Id, Status = DeploymentStatus.Starting };
-
-        if (saasRun?.DeploymentId is null)
-        {
-            await DeploymentSnapshotCapture.CaptureAsync(dbContext, deployment, config,
-                $"https://github.com/{request.RepositoryOwner}/{request.RepositoryName}", request.BranchName,
-                cancellationToken);
-
-            dbContext.Deployments.Add(deployment);
-            saasRun?.DeploymentId = deployment.Id;
-            await dbContext.SaveChangesAsync(cancellationToken);
-        }
-        else if (deployment.ConfigurationSnapshotJson is null)
-        {
-            await DeploymentSnapshotCapture.CaptureAsync(dbContext, deployment, config,
-                $"https://github.com/{request.RepositoryOwner}/{request.RepositoryName}", request.BranchName,
-                cancellationToken);
-            await dbContext.SaveChangesAsync(cancellationToken);
-        }
+        dbContext.Deployments.Add(deployment);
+        await dbContext.SaveChangesAsync(cancellationToken);
 
         using var deploymentScope = OperationalLog.BeginCorrelation(logger, deployment.Id);
         statusNotifier.NotifyStatusChanged(config.ProjectId, deployment.Status);
@@ -147,12 +111,11 @@ public sealed class CloudDeploymentOrchestrator(
             await _workflowMonitor.StreamBuildLogAsync(deployment.Id, config.ProjectId,
                 $"Starting cloud deployment preparation for {request.RepositoryOwner}/{request.RepositoryName}@{request.BranchName}.");
 
-            // Self-hosted queued requests can contain an expired login token by the time a launch starts.
-            if (saasRun is null)
-                request = request with
-                {
-                    AzureCredentials = await azureCredentials.GetAsync(request.RequestingUserId, cancellationToken)
-                };
+            // Azure authorization can expire while the job waits in the deployment queue.
+            request = request with
+            {
+                AzureCredentials = await azureCredentials.GetAsync(request.RequestingUserId, cancellationToken)
+            };
 
             var oidcSetup = await azureDeploymentOrchestrator.EnsureFederatedIdentityAsync(request.AzureCredentials,
                 config, request.RepositoryOwner, request.RepositoryName, request.BranchName, cancellationToken);
@@ -164,14 +127,6 @@ public sealed class CloudDeploymentOrchestrator(
                 string.IsNullOrWhiteSpace(oidcSetup.TenantId) ||
                 string.IsNullOrWhiteSpace(oidcSetup.SubscriptionId))
                 throw new InvalidOperationException("Azure OIDC setup did not return complete credentials.");
-
-            // Azure provisioning can outlast an installation token; mint one immediately before GitHub calls.
-            if (saasRun is not null)
-                request = request with
-                {
-                    GitHubAccessToken = await githubApp.CreateInstallationTokenAsync(saasRun.InstallationId,
-                        cancellationToken)
-                };
 
             var repositorySecrets = CloudRepositorySecretBuilder.Build(request, oidcSetup);
 
@@ -190,69 +145,11 @@ public sealed class CloudDeploymentOrchestrator(
             await _workflowMonitor.StreamBuildLogAsync(deployment.Id, config.ProjectId,
                 $"Generated {files.Count} cloud deployment file(s): {string.Join(", ", files.Select(f => f.Path))}.");
 
-            if (saasRun is not null)
-                request = request with
-                {
-                    GitHubAccessToken = await githubApp.CreateInstallationTokenAsync(saasRun.InstallationId,
-                        cancellationToken)
-                };
-
-            string commitSha;
-            if (saasRun is not null)
-            {
-                // A recovered worker must finish checking the marker before another worker can commit
-                // this run. The transaction-scoped advisory lock also protects the uncertain-commit case.
-                await using var commitTransaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
-
-                var leaseBytes = saasRun.Id.ToByteArray();
-                var lockKeyA = BitConverter.ToInt32(leaseBytes, 0);
-                var lockKeyB = BitConverter.ToInt32(leaseBytes, 4);
-
-                await dbContext.Database
-                    .SqlQuery<int>($"""SELECT 1 AS "Value" FROM pg_advisory_xact_lock({lockKeyA}, {lockKeyB})""")
-                    .SingleAsync(cancellationToken);
-
-                await dbContext.Entry(saasRun).ReloadAsync(cancellationToken);
-
-                if (saasRun.LeaseOwner != request.SaasLeaseOwner ||
-                    saasRun.Phase != CloudRunPhase.Preparing)
-                    throw new InvalidOperationException("The launch lease was lost before the GitHub commit.");
-
-                var marker = $"AutoMate-Run: {saasRun.Id:N}";
-
-                commitSha = saasRun.Attempt > 1
-                    ? await gitHubService.FindDeploymentCommitAsync(
-                        request.GitHubAccessToken, request.RepositoryOwner, request.RepositoryName,
-                        request.BranchName, marker, cancellationToken) ?? string.Empty
-                    : string.Empty;
-
-                if (string.IsNullOrEmpty(commitSha))
-                    commitSha =
-                        await gitHubService.CommitCloudDeploymentFilesAsync(request.GitHubAccessToken,
-                            request.RepositoryOwner, request.RepositoryName, files, request.BranchName,
-                            $"Add AutoMate Azure deployment workflow\n\n{marker}",
-                            cancellationToken);
-
-                deployment.ImageTag = commitSha;
-                DeploymentSnapshotCapture.Resolve(deployment, request.Metadata.DotNetVersion, commitSha);
-
-                saasRun.CommitSha = commitSha;
-                saasRun.CommittedAt = DateTimeOffset.UtcNow;
-                saasRun.Phase = CloudRunPhase.AwaitingWorkflow;
-                saasRun.LeaseOwner = null;
-                saasRun.LeaseUntil = null;
-
-                await dbContext.SaveChangesAsync(cancellationToken);
-                await commitTransaction.CommitAsync(cancellationToken);
-            }
-            else
-            {
-                commitSha = await gitHubService.CommitCloudDeploymentFilesAsync(request.GitHubAccessToken,
-                    request.RepositoryOwner, request.RepositoryName, files, request.BranchName,
-                    cancellationToken: cancellationToken);
-                deployment.ImageTag = commitSha;
-                DeploymentSnapshotCapture.Resolve(deployment, request.Metadata.DotNetVersion, commitSha);
-            }
+            var commitSha = await gitHubService.CommitCloudDeploymentFilesAsync(request.GitHubAccessToken,
+                request.RepositoryOwner, request.RepositoryName, files, request.BranchName,
+                cancellationToken: cancellationToken);
+            deployment.ImageTag = commitSha;
+            DeploymentSnapshotCapture.Resolve(deployment, request.Metadata.DotNetVersion, commitSha);
 
             await _workflowMonitor.StreamBuildLogAsync(deployment.Id, config.ProjectId,
                 $"Committed cloud deployment files to {request.RepositoryOwner}/{request.RepositoryName}@{request.BranchName}. Commit: {commitSha}");
@@ -260,8 +157,6 @@ public sealed class CloudDeploymentOrchestrator(
             await _workflowMonitor.StreamBuildLogAsync(deployment.Id, config.ProjectId,
                 "GitHub Actions workflow will start from the deployment branch push trigger.");
 
-            if (request.DeferWorkflowMonitoring)
-                return deployment;
             await dbContext.SaveChangesAsync(cancellationToken);
 
             var workflowRun = await _workflowMonitor.PollWorkflowRunAsync(request, deployment, commitSha,
@@ -334,12 +229,9 @@ public sealed class CloudDeploymentOrchestrator(
 
             logger.LogError(ex, "Cloud deployment preparation failed: {FailureType}.", ex.GetType().Name);
 
-            if (saasRun is null)
-            {
-                deployment.Status = DeploymentStatus.Failed;
-                await dbContext.SaveChangesAsync(CancellationToken.None);
-                statusNotifier.NotifyStatusChanged(config.ProjectId, deployment.Status);
-            }
+            deployment.Status = DeploymentStatus.Failed;
+            await dbContext.SaveChangesAsync(CancellationToken.None);
+            statusNotifier.NotifyStatusChanged(config.ProjectId, deployment.Status);
 
             throw;
         }

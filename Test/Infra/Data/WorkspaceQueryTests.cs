@@ -2,7 +2,6 @@ using Application.Abstractions.Diagnostics.Events;
 using Application.Abstractions.Diagnostics.History;
 using Application.Abstractions.Diagnostics.Metrics;
 using Application.Data.Apps;
-using Domain.Entities.Cloud;
 using Domain.Entities.Deployments;
 using Domain.Entities.Diagnostics;
 using Domain.Entities.Projects;
@@ -141,7 +140,6 @@ public sealed class WorkspaceQueryTests
         Assert.Equal(.9, cpu.Maximum);
         Assert.True(cpu.Incomplete);
         Assert.Contains("incomplete", result.ResourceNotice);
-        Assert.Contains(result.Attention, item => item is { State: "Queued", DeploymentId: null });
         Assert.Contains(result.Attention, item => item.State == "Starting");
         var unknown = Assert.Single(result.Recent, r => r.Project == "No duration");
         Assert.Null(unknown.DurationSeconds);
@@ -647,13 +645,6 @@ public sealed class WorkspaceQueryTests
                         SampleCount = 100,
                         Sum = 100
                     });
-                db.CloudDeploymentRuns.Add(new CloudDeploymentRun
-                {
-                    UserId = owner.Id,
-                    ProjectId = apps[2].Id,
-                    IdempotencyKey = "fixture",
-                    Phase = CloudRunPhase.Queued
-                });
                 await db.SaveChangesAsync();
 
                 return fixture;

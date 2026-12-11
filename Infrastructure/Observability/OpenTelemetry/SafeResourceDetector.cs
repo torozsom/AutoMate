@@ -11,13 +11,11 @@ namespace Infrastructure.Observability.OpenTelemetry;
 /// <param name="service">Operator-configured service label.</param>
 /// <param name="environment">Operator-configured environment label.</param>
 /// <param name="version">Operator-configured service version.</param>
-/// <param name="profile">Selected hosting profile label.</param>
 public sealed class SafeResourceDetector(
     IDiagnosticRedactor redactor,
     string service,
     string environment,
-    string version,
-    string profile) : IResourceDetector
+    string version) : IResourceDetector
 {
     /// <summary>Random identity shared by every provider in this process.</summary>
     private static readonly string InstanceId = Guid.NewGuid().ToString("N");
@@ -25,7 +23,7 @@ public sealed class SafeResourceDetector(
     /// <summary>
     ///     Builds an SDK resource containing only reviewed operator labels.
     /// </summary>
-    /// <returns>An SDK resource with reviewed service, version, environment and profile labels.</returns>
+    /// <returns>An SDK resource with reviewed service, version, and environment labels.</returns>
     public Resource Detect()
     {
         return new Resource(new Dictionary<string, object>
@@ -33,8 +31,7 @@ public sealed class SafeResourceDetector(
             ["service.name"] = Label(service, "AutoMate"),
             ["service.instance.id"] = InstanceId,
             ["service.version"] = Label(version, "unknown"),
-            ["deployment.environment"] = Label(environment, "unknown"),
-            ["automate.hosting_profile"] = profile == "SaaS" ? "SaaS" : "SelfHosted"
+            ["deployment.environment"] = Label(environment, "unknown")
         });
     }
 

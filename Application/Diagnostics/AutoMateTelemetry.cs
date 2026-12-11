@@ -8,21 +8,6 @@ namespace Application.Diagnostics;
 /// </summary>
 public static class AutoMateTelemetry
 {
-    /// <summary>Latest observed cloud-run queue count.</summary>
-    private static long _cloudQueued;
-
-    /// <summary>Latest observed active cloud-run count.</summary>
-    private static long _cloudActive;
-
-    /// <summary>Latest observed verified-webhook backlog.</summary>
-    private static long _cloudWebhookBacklog;
-
-    /// <summary>Latest observed workflow-reconciliation backlog.</summary>
-    private static long _cloudReconciliationBacklog;
-
-    /// <summary>Latest observed oldest queued cloud-run age, in milliseconds.</summary>
-    private static long _cloudOldestQueueAgeMs;
-
     /// <summary>Activity source for security-sensitive request outcomes.</summary>
     public static readonly ActivitySource Security = new("AutoMate.Security");
 
@@ -58,70 +43,6 @@ public static class AutoMateTelemetry
     /// <summary>Time spent queued before execution, in milliseconds, by finite scheduler lane.</summary>
     public static readonly Histogram<double> DeploymentQueueWait = DeploymentMeter.CreateHistogram<double>(
         "automate.deployment.jobs.queue_wait", "ms");
-
-    /// <summary>Accepted durable SaaS cloud requests.</summary>
-    public static readonly Counter<long> CloudRunsAdmitted = DeploymentMeter.CreateCounter<long>(
-        "automate.cloud.runs.admitted");
-
-    /// <summary>Requests refused by the per-user queue bound.</summary>
-    public static readonly Counter<long> CloudRunsRejected = DeploymentMeter.CreateCounter<long>(
-        "automate.cloud.runs.rejected");
-
-    /// <summary>Cloud workflows that reached a successful terminal phase.</summary>
-    public static readonly Counter<long> CloudRunsSucceeded = DeploymentMeter.CreateCounter<long>(
-        "automate.cloud.runs.succeeded");
-
-    /// <summary>Cloud runs that reached a failed terminal phase.</summary>
-    public static readonly Counter<long> CloudRunsFailed = DeploymentMeter.CreateCounter<long>(
-        "automate.cloud.runs.failed");
-
-    /// <summary>Cloud workflows that exceeded the monitoring window.</summary>
-    public static readonly Counter<long> CloudRunsTimedOut = DeploymentMeter.CreateCounter<long>(
-        "automate.cloud.runs.timed_out");
-
-    /// <summary>Launch attempts begun after admission.</summary>
-    public static readonly Counter<long> CloudLaunchesStarted = DeploymentMeter.CreateCounter<long>(
-        "automate.cloud.launches.started");
-
-    /// <summary>Launches recovered after a prior worker lease expired.</summary>
-    public static readonly Counter<long> CloudLeasesRecovered = DeploymentMeter.CreateCounter<long>(
-        "automate.cloud.leases.recovered");
-
-    /// <summary>Provider throttling observations.</summary>
-    public static readonly Counter<long> CloudProviderThrottles = DeploymentMeter.CreateCounter<long>(
-        "automate.cloud.provider.throttles");
-
-    /// <summary>Time from durable admission to first launch attempt.</summary>
-    public static readonly Histogram<double> CloudQueueWait = DeploymentMeter.CreateHistogram<double>(
-        "automate.cloud.queue.wait", "ms");
-
-    /// <summary>Time spent in the active launch phase.</summary>
-    public static readonly Histogram<double> CloudLaunchDuration = DeploymentMeter.CreateHistogram<double>(
-        "automate.cloud.launch.duration", "ms");
-
-    /// <summary>Time a verified webhook waited in the durable inbox.</summary>
-    public static readonly Histogram<double> CloudWebhookLag = DeploymentMeter.CreateHistogram<double>(
-        "automate.cloud.webhook.lag", "ms");
-
-    /// <summary>Cluster queue depth sampled from PostgreSQL; aggregate replicas with max.</summary>
-    public static readonly ObservableGauge<long> CloudQueued = DeploymentMeter.CreateObservableGauge(
-        "automate.cloud.queue.depth", () => Interlocked.Read(ref _cloudQueued));
-
-    /// <summary>Cluster launch leases sampled from PostgreSQL; aggregate replicas with max.</summary>
-    public static readonly ObservableGauge<long> CloudActive = DeploymentMeter.CreateObservableGauge(
-        "automate.cloud.launches.active", () => Interlocked.Read(ref _cloudActive));
-
-    /// <summary>Unprocessed signed webhook receipts sampled from PostgreSQL.</summary>
-    public static readonly ObservableGauge<long> CloudWebhookBacklog = DeploymentMeter.CreateObservableGauge(
-        "automate.cloud.webhook.backlog", () => Interlocked.Read(ref _cloudWebhookBacklog));
-
-    /// <summary>Runs due for missed-event reconciliation.</summary>
-    public static readonly ObservableGauge<long> CloudReconciliationBacklog = DeploymentMeter.CreateObservableGauge(
-        "automate.cloud.reconciliation.backlog", () => Interlocked.Read(ref _cloudReconciliationBacklog));
-
-    /// <summary>Age of the oldest queued run in milliseconds.</summary>
-    public static readonly ObservableGauge<long> CloudOldestQueueAge = DeploymentMeter.CreateObservableGauge(
-        "automate.cloud.queue.oldest_age", () => Interlocked.Read(ref _cloudOldestQueueAgeMs), "ms");
 
     /// <summary>Number of requests rejected by the global rate limiter.</summary>
     public static readonly Counter<long> RateLimitRejections = SecurityMeter.CreateCounter<long>(
@@ -185,22 +106,4 @@ public static class AutoMateTelemetry
     /// <summary>Collector recovery after a provider query or subscription outage.</summary>
     public static readonly Counter<long> CollectorReconnects = DeploymentMeter.CreateCounter<long>(
         "automate.deployment.collector.reconnects");
-
-    /// <summary>
-    ///     Publishes a bounded database snapshot to the process's observable gauges.
-    /// </summary>
-    /// <param name="queued">The current queued-operation count.</param>
-    /// <param name="active">The current active-operation count.</param>
-    /// <param name="webhookBacklog">The current verified webhook backlog.</param>
-    /// <param name="reconciliationBacklog">The current cloud workflow reconciliation backlog.</param>
-    /// <param name="oldestQueueAgeMs">The oldest waiting operation age in milliseconds.</param>
-    public static void SetCloudControlPlaneSnapshot(long queued, long active, long webhookBacklog,
-        long reconciliationBacklog, long oldestQueueAgeMs)
-    {
-        Interlocked.Exchange(ref _cloudQueued, queued);
-        Interlocked.Exchange(ref _cloudActive, active);
-        Interlocked.Exchange(ref _cloudWebhookBacklog, webhookBacklog);
-        Interlocked.Exchange(ref _cloudReconciliationBacklog, reconciliationBacklog);
-        Interlocked.Exchange(ref _cloudOldestQueueAgeMs, oldestQueueAgeMs);
-    }
 }
