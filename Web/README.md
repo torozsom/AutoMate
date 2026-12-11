@@ -42,7 +42,8 @@ from this documentation tree. Vendored/font assets retain their original content
 
 ## Local development
 
-From the repository root run ./deploy/manage.ps1 start -Ide (or bash deploy/manage.sh start --ide), then select Web's
+Complete [first-time setup](../README.md#first-time-setup) with `./deploy/setup.ps1` or `bash deploy/setup.sh`.
+From the repository root run `./deploy/manage.ps1 start -Ide` or `bash deploy/manage.sh start --ide`, then select Web's
 https IDE profile. The profile listens at https://localhost:7288 with supporting services in Docker. Machine-specific
 endpoints/credentials belong in Web user secrets or environment configuration; Web.csproj declares the local
 UserSecretsId.

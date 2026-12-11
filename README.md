@@ -74,8 +74,8 @@ live in Infrastructure, as documented in the navigation map:
 
 ### Local development hosting
 
-AutoMate runs as a self-hosted application. For IDE development, start its Docker dependencies with
-`./deploy/manage.ps1 start -ide`, then run Web using the HTTPS launch profile. [First-time setup](#first-time-setup)
+Complete [first-time setup](#first-time-setup), then [start the Docker dependencies](#start-the-local-stack)
+and run Web using the HTTPS launch profile.
 
 `/health` provides lightweight liveness; `/health/ready` checks AI configuration and durable queue readiness.
 See [probe status codes and scope](Web/Configs/).
@@ -190,40 +190,44 @@ AutoMate intentionally keeps infrastructure and UI concerns out of the domain mo
 
 ### First-time setup
 
-Use PowerShell 7 from the repository root with Docker Desktop running in Linux-container mode.
+Run these commands from the repository root with Docker running in Linux-container mode. Choose either
+PowerShell 7 or Bash. Both use the repository's .NET SDK.
 
-1. Copy `deploy/infrastructure/.env.example` and `deploy/app/.env.example` to `.env` in their respective folders. Set matching PostgreSQL and Redis passwords in both. Fill in the OAuth credentials and set `PROJECTS_ROOT` to the host directory to make available to containerized Web.
-2. Register `https://localhost:7288/signin-github` and `https://localhost:7288/signin-microsoft` as callback URLs for the respective OAuth clients. Set the GitHub OAuth homepage to `https://localhost:7288`.
-3. Initialize the private telemetry settings. Reuse existing credentials and certificates when available.
+1. Run `./deploy/setup.ps1` or `bash deploy/setup.sh`. Setup prepares `.env` files in `deploy/app`,
+   `deploy/infrastructure`, `deploy/development` and `deploy/telemetry`. It generates matching passwords, an
+   ingestion token and a local TLS certificate. On first use it runs a temporary `httpd:2.4-alpine` container
+   to hash the gateway password. Setup does not start or stop the Compose projects.
+2. If setup lists missing OAuth settings (exit code 2), enter the GitHub and Microsoft client IDs and secrets
+   in `deploy/app/.env`. Use single quotes around values containing `$` so Compose treats them literally.
+   Register `https://localhost:7288/signin-github` and
+   `https://localhost:7288/signin-microsoft` as the respective IDE callbacks. Use `https://localhost:7288` as
+   the GitHub homepage.
+3. Rerun the same setup command. It fills empty IDE credentials from `deploy/app/.env` and imports
+   `deploy/development/.env` and the private telemetry settings into Web's .NET user secrets. Existing values
+   in the files take precedence. Edit the development file for IDE-specific overrides and rerun setup to import them.
+4. Trust the Web development certificate once with `dotnet dev-certs https --trust`.
 
-   ```powershell
-   ./deploy/telemetry/Initialize-TelemetrySecrets.ps1
-   Copy-Item .telemetry/pilot/compose.env deploy/telemetry/.env
-   ```
-
-4. Copy the generated `TELEMETRY_INGEST_TOKEN` to `deploy/app/.env`. Copy `deploy/development/.env.example` to `deploy/development/.env` and fill in the matching infrastructure passwords and OAuth credentials.
-5. Import the development settings into Web's .NET user secrets and trust the local HTTPS certificate.
-
-   ```powershell
-   ./deploy/Configure-LocalDevelopment.ps1
-   dotnet dev-certs https --trust
-   ```
-
-Keep the generated `.env` files and `.telemetry/` credentials private. Continue with [Start the local stack](#start-the-local-stack).
+Keep all `.env` files and `.telemetry/pilot/` private. Reuse those files with existing data volumes.
+Containerized Web mounts `.automate/projects` as `/workspace` by default. Change `PROJECTS_ROOT` in
+`deploy/app/.env` to share another project directory and register callbacks for the container's public URL.
 
 ### Start the local stack
 
-After completing [first-time setup](#first-time-setup), start the dependencies from the repository root.
+After [first-time setup](#first-time-setup), choose the command for your shell and workflow.
 
-```powershell
-./deploy/manage.ps1 start -ide
-```
+| Task | PowerShell 7 | Bash |
+|---|---|---|
+| Start IDE dependencies | `./deploy/manage.ps1 start -Ide` | `bash deploy/manage.sh start --ide` |
+| Stop IDE dependencies | `./deploy/manage.ps1 stop -Ide` | `bash deploy/manage.sh stop --ide` |
+| Build and start all containers | `./deploy/manage.ps1 start -Build` | `bash deploy/manage.sh start --build` |
+| Check status | `./deploy/manage.ps1 status` | `bash deploy/manage.sh status` |
 
-Run the Web project with its HTTPS launch profile and open [AutoMate](https://localhost:7288).
-Web applies the metadata migrations automatically. Stop Web in the IDE and run `./deploy/manage.ps1 stop -ide`
-to stop its dependencies. Named volumes retain local data.
+For IDE development, run Web with its HTTPS launch profile or use
+`dotnet run --project Web/Web.csproj --launch-profile https` and open [AutoMate](https://localhost:7288).
+Web applies the metadata migrations automatically. Stop Web before stopping its dependencies.
 
-Use Web's .NET user secrets for IDE credentials.
+Both managers support `start`, `stop`, `restart`, `status`, `pull` and `down`. Use `-DryRun` or `--dry-run`
+to preview the commands. Named volumes retain local data.
 
 ---
 

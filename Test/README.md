@@ -84,4 +84,4 @@ ignores.
 - [Adapter map](../Infrastructure/README.md)
 - [Presentation map](../Web/README.md)
 - [Actual CI commands](../.github/workflows/verify.yml)
-- [Isolated database runner](../deploy/verification/)
+- [Isolated database runners](../deploy/verification/)
