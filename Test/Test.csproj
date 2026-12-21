@@ -18,7 +18,7 @@
     <ItemGroup>
         <PackageReference Include="bunit" Version="2.15.2"/>
         <PackageReference Include="EFCore.NamingConventions" Version="11.0.0"/>
-        <PackageReference Include="FluentAssertions" Version="8.11.0"/>
+        <PackageReference Include="FluentAssertions" Version="8.12.1"/>
         <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.1"/>
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0"/>
         <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0"/>
