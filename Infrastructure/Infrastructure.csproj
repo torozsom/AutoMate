@@ -14,13 +14,13 @@
 
     <ItemGroup>
         <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.1" />
-        <PackageReference Include="OpenTelemetry.Exporter.Console" Version="1.21.0"/>
-        <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0"/>
-        <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0"/>
-        <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0"/>
+        <PackageReference Include="OpenTelemetry.Exporter.Console" Version="1.22.0"/>
+        <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.22.0"/>
+        <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.22.0"/>
+        <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.22.0"/>
         <PackageReference Include="OpenTelemetry.Instrumentation.EntityFrameworkCore" Version="1.14.0-beta.2"/>
-        <PackageReference Include="OpenTelemetry.Instrumentation.Http" Version="1.21.0"/>
-        <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" Version="1.21.0"/>
+        <PackageReference Include="OpenTelemetry.Instrumentation.Http" Version="1.22.0"/>
+        <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" Version="1.22.0"/>
         <PackageReference Include="Azure.ResourceManager" Version="1.14.0"/>
         <PackageReference Include="Azure.ResourceManager.ManagedServiceIdentities" Version="1.4.1"/>
         <PackageReference Include="Azure.ResourceManager.Resources" Version="1.12.0"/>
@@ -35,7 +35,7 @@
         <PackageReference Include="Microsoft.Extensions.Identity.Core" Version="11.0.1"/>
         <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0"/>
         <PackageReference Include="Octokit" Version="14.0.0"/>
-        <PackageReference Include="Scriban" Version="7.6.1"/>
+        <PackageReference Include="Scriban" Version="7.7.0"/>
         <PackageReference Include="Sodium.Core" Version="1.4.1"/>
         <!-- Override MimeKit's transitive minimum with the patched PKCS implementation in every consuming host. -->
         <PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.1"/>
