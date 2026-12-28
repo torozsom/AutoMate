@@ -16,7 +16,7 @@
         <ProjectReference Include="../Telemetry/Telemetry.csproj"/>
     </ItemGroup>
     <ItemGroup>
-        <PackageReference Include="bunit" Version="2.15.2"/>
+        <PackageReference Include="bunit" Version="2.16.3"/>
         <PackageReference Include="EFCore.NamingConventions" Version="11.0.0"/>
         <PackageReference Include="FluentAssertions" Version="8.12.1"/>
         <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.1"/>
